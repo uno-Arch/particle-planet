@@ -1,0 +1,2699 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>粒子星云核心 - 赛博朋克手势控制</title>
+    <style>
+        :root {
+            --cyan: #00ffff;
+            --magenta: #ff00aa;
+            --purple: #aa00ff;
+            --neon-green: #00ff88;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        #input-video {
+            display: none;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            color: rgba(255, 255, 255, 0.9);
+            pointer-events: none;
+            user-select: none;
+            max-width: 340px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.4rem;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            background: linear-gradient(90deg, var(--cyan), var(--magenta));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 20px rgba(0, 255, 255, 0.3);
+            font-weight: 800;
+        }
+
+        .instruction {
+            margin-top: 10px;
+            font-size: 0.82rem;
+            background: rgba(10, 0, 30, 0.55);
+            padding: 12px;
+            border-radius: 10px;
+            border-left: 3px solid var(--cyan);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            line-height: 1.7;
+        }
+
+        .status {
+            margin-top: 8px;
+            font-weight: bold;
+            color: var(--cyan);
+            font-size: 0.9rem;
+        }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 22px;
+            z-index: 30;
+            text-align: center;
+            letter-spacing: 2px;
+        }
+        #loading span {
+            background: linear-gradient(90deg, var(--cyan), var(--purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        #webcam-preview {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 180px;
+            height: 135px;
+            z-index: 10;
+            border: 2px solid var(--magenta);
+            border-radius: 8px;
+            opacity: 0.75;
+            transform: scaleX(-1);
+            box-shadow: 0 0 15px rgba(255, 0, 170, 0.4);
+        }
+
+        /* ============ T3 UI扩展 ============ */
+        #audio-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 15;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+            pointer-events: auto;
+        }
+
+        #audio-toggle {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: rgba(10, 0, 30, 0.6);
+            border: 2px solid var(--cyan);
+            color: var(--cyan);
+            font-size: 22px;
+            cursor: pointer;
+            transition: all 0.2s;
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.3), inset 0 0 10px rgba(0, 255, 255, 0.1);
+        }
+        #audio-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 25px rgba(0, 255, 255, 0.6), inset 0 0 15px rgba(0, 255, 255, 0.2);
+            background: rgba(0, 40, 60, 0.7);
+        }
+        #audio-toggle.muted {
+            border-color: #666;
+            color: #888;
+            box-shadow: none;
+        }
+
+        #volume-wrapper {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            background: rgba(10, 0, 30, 0.7);
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+        }
+        #audio-controls:hover #volume-wrapper {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        #volume-wrapper label {
+            color: var(--cyan);
+            font-size: 0.8rem;
+            display: block;
+            margin-bottom: 4px;
+        }
+        #volume-slider {
+            width: 110px;
+            accent-color: var(--cyan);
+        }
+
+        #gesture-panel {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 12;
+            background: rgba(20, 0, 40, 0.6);
+            border: 2px solid var(--magenta);
+            border-radius: 16px;
+            padding: 14px 36px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            pointer-events: none;
+            box-shadow: 0 0 30px rgba(170, 0, 255, 0.3);
+            min-width: 280px;
+            transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        #gesture-panel.pulse {
+            transform: translateX(-50%) scale(1.06);
+        }
+        #gesture-panel .gesture-icon {
+            font-size: 42px;
+            margin-right: 12px;
+            vertical-align: middle;
+            filter: drop-shadow(0 0 10px var(--magenta));
+        }
+        #gesture-panel .gesture-name {
+            font-size: 1.4rem;
+            font-weight: 700;
+            background: linear-gradient(90deg, var(--magenta), var(--cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: 2px;
+            vertical-align: middle;
+        }
+        #gesture-panel .gesture-sub {
+            font-size: 0.78rem;
+            color: rgba(255,255,255,0.6);
+            margin-top: 4px;
+        }
+
+        /* 慢动作叠层 */
+        #slow-overlay {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse at center, rgba(0,50,80,0.15) 0%, rgba(10,0,40,0.25) 100%);
+            z-index: 5;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s;
+        }
+        #slow-overlay.active {
+            opacity: 1;
+        }
+
+        /* 首次点击提示 */
+        #click-hint {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, calc(-50% + 80px));
+            z-index: 25;
+            color: var(--cyan);
+            font-size: 14px;
+            letter-spacing: 3px;
+            opacity: 0.8;
+            animation: blink 1.5s infinite;
+            pointer-events: none;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.95; }
+        }
+
+        /* ===== 摄像头错误详情面板 ===== */
+        #camera-error-panel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: min(560px, 92vw);
+            z-index: 40;
+            background: rgba(10, 0, 30, 0.94);
+            border: 2px solid #ff4444;
+            border-radius: 16px;
+            padding: 24px 28px;
+            color: white;
+            pointer-events: auto;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 0 50px rgba(255, 68, 68, 0.35);
+            display: none;
+        }
+        #camera-error-panel h2 {
+            margin: 0 0 10px;
+            font-size: 1.3rem;
+            color: #ff6666;
+            letter-spacing: 1.5px;
+        }
+        #camera-error-panel .error-code {
+            font-family: monospace;
+            background: rgba(255, 68, 68, 0.12);
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 0.88rem;
+            color: #ffaaaa;
+            display: inline-block;
+            margin: 6px 0 16px;
+            border: 1px solid rgba(255,100,100,0.3);
+        }
+        #camera-error-panel .steps {
+            background: rgba(0, 255, 255, 0.05);
+            border-left: 3px solid var(--cyan);
+            padding: 10px 14px;
+            border-radius: 8px;
+            margin: 10px 0;
+            font-size: 0.88rem;
+            line-height: 1.8;
+        }
+        #camera-error-panel .steps ol { padding-left: 20px; margin: 6px 0; }
+        #camera-error-panel .btn-row {
+            display: flex;
+            gap: 12px;
+            margin-top: 18px;
+            flex-wrap: wrap;
+        }
+        #camera-error-panel button {
+            flex: 1;
+            min-width: 140px;
+            padding: 10px 16px;
+            border-radius: 8px;
+            border: 2px solid var(--cyan);
+            background: rgba(0, 255, 255, 0.08);
+            color: var(--cyan);
+            cursor: pointer;
+            font-size: 0.9rem;
+            letter-spacing: 1px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        #camera-error-panel button:hover {
+            background: rgba(0, 255, 255, 0.2);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 20px rgba(0,255,255,0.3);
+        }
+        #camera-error-panel button.secondary {
+            border-color: var(--magenta);
+            background: rgba(255, 0, 170, 0.08);
+            color: var(--magenta);
+        }
+        #camera-error-panel button.secondary:hover {
+            background: rgba(255, 0, 170, 0.2);
+            box-shadow: 0 4px 20px rgba(255,0,170,0.3);
+        }
+
+        /* ===== 无摄像头兜底控制面板 ===== */
+        #fallback-panel {
+            position: absolute;
+            left: 20px;
+            bottom: 170px;
+            z-index: 14;
+            width: min(340px, calc(100vw - 40px));
+            pointer-events: auto;
+            display: none;
+        }
+        #fallback-panel .fb-header {
+            background: rgba(10, 0, 30, 0.6);
+            border: 1px solid var(--magenta);
+            border-radius: 10px 10px 0 0;
+            padding: 8px 12px;
+            font-size: 0.8rem;
+            color: var(--magenta);
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+        }
+        #fallback-panel .fb-header a {
+            color: var(--cyan);
+            cursor: pointer;
+            font-size: 0.78rem;
+            text-decoration: none;
+            letter-spacing: 0;
+        }
+        #fallback-panel .fb-buttons {
+            background: rgba(10, 0, 30, 0.55);
+            border: 1px solid var(--magenta);
+            border-top: none;
+            border-radius: 0 0 10px 10px;
+            padding: 10px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+        }
+        .fb-btn {
+            padding: 8px 4px;
+            border-radius: 8px;
+            border: 1px solid rgba(0, 255, 255, 0.4);
+            background: rgba(0, 255, 255, 0.06);
+            color: white;
+            cursor: pointer;
+            font-size: 0.72rem;
+            line-height: 1.3;
+            text-align: center;
+            transition: all 0.15s;
+            user-select: none;
+        }
+        .fb-btn .emoji {
+            font-size: 1.4rem;
+            display: block;
+            margin-bottom: 3px;
+        }
+        .fb-btn:hover {
+            background: rgba(0, 255, 255, 0.18);
+            border-color: var(--cyan);
+            transform: translateY(-2px);
+        }
+        .fb-btn.purple {
+            border-color: rgba(255, 0, 170, 0.4);
+            background: rgba(255, 0, 170, 0.06);
+        }
+        .fb-btn.purple:hover {
+            background: rgba(255, 0, 170, 0.18);
+            border-color: var(--magenta);
+        }
+        .fb-btn.active {
+            background: rgba(0, 255, 255, 0.28);
+            box-shadow: inset 0 0 12px rgba(0,255,255,0.4);
+        }
+        .fb-btn.purple.active {
+            background: rgba(255, 0, 170, 0.28);
+            box-shadow: inset 0 0 12px rgba(255,0,170,0.4);
+        }
+        #fallback-panel .fb-tip {
+            font-size: 0.7rem;
+            color: rgba(255,255,255,0.55);
+            padding: 6px 10px 2px;
+            line-height: 1.5;
+        }
+    </style>
+
+    <!-- MediaPipe -->
+    <!-- ========== MediaPipe 依赖（不带版本号=最新稳定版，避免版本错配导致 404） ==========
+         说明：按经验库 1179387，hands/camera_utils/control_utils 包版本号不同步，
+         强行加具体版本易导致 ERR_ABORTED。改用无版本号 URL，
+         并通过下方 __mpScriptsStatus 自检脚本捕获任何加载失败，直接写错误面板。
+         locateFile 将使用同源同前缀拼接 wasm/model 路径。-->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script>
+      // 资源加载阶段自检（按经验库 1179387：先探测 window.Hands/Camera 是否存在，不存在直接短路 init）
+      window.__mpScriptsStatus = { loaded: 0, total: 4, errors: [] };
+      document.querySelectorAll('script[src*="mediapipe"]').forEach(s => {
+        s.addEventListener('load',  () => { window.__mpScriptsStatus.loaded++; });
+        s.addEventListener('error', () => {
+          window.__mpScriptsStatus.errors.push(s.src);
+          console.error('[MediaPipe脚本加载失败（网络/CDN/代理问题）]', s.src);
+        });
+      });
+      // 额外：DOMContentLoaded 后再检查一次，把错误暴露给用户
+      document.addEventListener('DOMContentLoaded', () => {
+        setTimeout(() => {
+          const st = window.__mpScriptsStatus;
+          if (st.errors.length > 0 || !window.Hands || !window.Camera || !window.drawConnectors) {
+            console.warn('[MediaPipe自检] 有脚本未加载，initMediaPipe 将弹出分类错误面板。 loaded='+st.loaded+'/'+st.total);
+          }
+        }, 1000);
+      });
+    </script>
+
+    <!-- Three.js -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="loading">正在启动<span>神经连接</span>...<br><span style="font-size:13px; opacity:0.6">请允许摄像头权限</span></div>
+    <div id="click-hint">◈ 点击任意位置启动宇宙音频 ◈</div>
+
+    <div id="slow-overlay"></div>
+
+    <div id="ui-layer">
+        <h1>粒子星云核心</h1>
+        <div class="instruction">
+            <b style="color:var(--cyan)">单手操作</b><br>
+            ✊ 握拳：加速远离<br>
+            ✋ 张开：缓慢靠近<br>
+            ✌️ 剪刀：粒子爆发<br>
+            👌 OK：时间减速<br>
+            👍 点赞：脉冲光束<br>
+            <br>
+            <b style="color:var(--magenta)">双手操作</b><br>
+            ✊✊ 双握拳：超空间跃迁<br>
+            ✋✋ 双张开：超新星爆发<br>
+            👐 聚拢/张开：捏合缩放星球<br>
+            <br>
+            ↔️ 手掌左右倾斜：旋转视角
+        </div>
+        <div id="gesture-status" class="status">等待手势...</div>
+    </div>
+
+    <div id="audio-controls">
+        <button id="audio-toggle" title="声音开关" class="muted">🔇</button>
+        <div id="volume-wrapper">
+            <label for="volume-slider">音量</label>
+            <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.6">
+        </div>
+    </div>
+
+    <div id="gesture-panel">
+        <span class="gesture-icon">🛸</span>
+        <span class="gesture-name">等待手势</span>
+        <div class="gesture-sub">GESTURE READY</div>
+    </div>
+
+    <video id="input-video"></video>
+    <canvas id="webcam-preview"></canvas>
+    <div id="canvas-container"></div>
+
+    <!-- 摄像头错误详情面板 -->
+    <div id="camera-error-panel">
+        <h2>⚠️ 摄像头启动失败</h2>
+        <div>错误类型：</div>
+        <div id="camera-error-code" class="error-code">—</div>
+        <div id="camera-error-desc" style="font-size:0.9rem; line-height:1.6; color:#ddd;">
+            未能成功获取摄像头视频流。请按照下方步骤解决，或使用无摄像头兜底模式先体验视觉效果。
+        </div>
+        <div id="camera-error-steps" class="steps">
+            <b style="color:var(--cyan)">通用解决步骤：</b>
+            <ol>
+                <li>检查地址栏左侧是否有「摄像头已阻止」图标，点击改为「允许」</li>
+                <li>系统设置 → 隐私 → 相机：确认浏览器（Chrome/Edge）已被授权</li>
+                <li>关闭其他占用摄像头的程序（如微信视频、腾讯会议、FaceTime）</li>
+                <li>重新加载页面（Ctrl + F5 或 Cmd + R）</li>
+            </ol>
+        </div>
+        <div class="btn-row">
+            <button id="btn-retry-camera">🔄 重新尝试摄像头</button>
+            <button id="btn-use-fallback" class="secondary">🎮 启用兜底模式（鼠标/按钮）</button>
+        </div>
+    </div>
+
+    <!-- 无摄像头兜底控制面板 -->
+    <div id="fallback-panel">
+        <div class="fb-header">
+            <span>◈ 无摄像头兜底模式 ◈</span>
+            <a id="fb-close">收起 ▾</a>
+        </div>
+        <div class="fb-buttons">
+            <button class="fb-btn" data-gesture="G1_FIST" data-loop="1"><span class="emoji">✊</span>握拳<br/>(推远)</button>
+            <button class="fb-btn" data-gesture="G2_OPEN" data-loop="1"><span class="emoji">✋</span>张开<br/>(拉近)</button>
+            <button class="fb-btn" data-gesture="G3_V"><span class="emoji">✌️</span>剪刀<br/>(爆发)</button>
+            <button class="fb-btn" data-gesture="G4_OK" data-loop="1"><span class="emoji">👌</span>OK<br/>(慢动作)</button>
+            <button class="fb-btn" data-gesture="G5_THUMBUP"><span class="emoji">👍</span>点赞<br/>(脉冲)</button>
+            <button class="fb-btn purple" data-gesture="G6_DBL_FIST" data-loop="1"><span class="emoji">✊✊</span>双拳<br/>(跃迁)</button>
+            <button class="fb-btn purple" data-gesture="G7_DBL_OPEN"><span class="emoji">✋✋</span>双张<br/>(超新星)</button>
+            <button class="fb-btn purple" id="fb-pinch" data-gesture="G8_PINCH" data-loop="1"><span class="emoji">👐</span>捏合<br/>(+缩放星球)</button>
+        </div>
+        <div class="fb-tip">
+            💡 <b>鼠标操作</b>：画面上拖动=旋转视角 · 滚轮=拉近/推远<br/>
+            🖱️ <b>按钮操作</b>：点击手势按钮触发(持续型可再点一次取消)
+        </div>
+    </div>
+
+    <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    /* =========================================================================
+     * T1: 全局状态 + 配置扩展 + 工具函数
+     * ========================================================================= */
+    const CONFIG = {
+        planet: {
+            particleCount: 8000,
+            baseRadius: 50,
+            size: 2.5,
+        },
+        ring: {
+            count1: 4000,
+            count2: 4000,
+        },
+        audio: {
+            masterVolume: 0.6,
+            bgmDroneGain: 0.12,
+            bgmPadGain: 0.08,
+            bgmArpGain: 0.05,
+            sfxGain: 0.5,
+        },
+        gesture: {
+            hysteresis: 2,            // 原=3 → 2：降低防抖帧数，手势变化响应更快（约1帧/30ms更快）
+            foldedThreshold: 1.15,    // 手指弯曲判定阈值（距离/掌宽）
+            okDistanceRatio: 0.22,    // OK手势拇指+食指捏合距离比
+            thumbExtendedRatio: 1.25, // 拇指伸出判定
+            pinchMin: 0.5,
+            pinchMax: 2.0,
+        },
+        camera: {
+            minDistance: 120,
+            maxDistance: 2000,
+            defaultDistance: 300,
+            rotationSpeedMultiplier: 0.07,  // 原=0.05 → 0.07：手倾斜转视角加速40%
+        },
+        background: {
+            starFarCount: 2000,
+            starNearCount: 800,
+            starFarRadius: 1600,
+            starNearRadius: 1300,
+            nebulaCount: 5,
+            meteorPoolSize: 5,
+        }
+    };
+
+    /* =========================================================================
+     * 手势 → 视觉/音频/镜头 差异化配置（8 手势完全独立）
+     * 维度：强调色 / 爆发 / bloom / fog / tempo / 背景乐音量 / 镜头速度 / 跃迁强度 / 时间流速
+     * ========================================================================= */
+    const GESTURE_EFFECT_CONFIG = {
+        NONE: {
+            accentColor: null, burst: 0, burstDir: 0,
+            bloomMul: 1.0, fogDensity: 0.0005, tempo: 1.0,
+            padMul: 1.0, arpMul: 1.0, zoomSpeedMul: 1.0, radiusTarget: null, slowFactor: 1.0, warpMul: 1.0,
+            pulseRings: 0,
+        },
+        // ✊ G1 握拳推进：红色、向外爆发、快速推远相机、节奏放缓（压迫感）
+        G1_FIST: {
+            accentColor: 0xff3300, burst: 2.5, burstDir: 1,
+            bloomMul: 1.25, fogDensity: 0.0009, tempo: 0.6,
+            padMul: 1.6, arpMul: 0.3, zoomSpeedMul: 2.5, radiusTarget: 900, slowFactor: 1.0, warpMul: 1.0,
+            pulseRings: 1,
+        },
+        // ✋ G2 张开引力：青色、向内收缩、快速拉近、鼓点轻快（治愈感）
+        G2_OPEN: {
+            accentColor: 0x00ffee, burst: 3.0, burstDir: -1,
+            bloomMul: 1.6, fogDensity: 0.0004, tempo: 1.3,
+            padMul: 1.0, arpMul: 1.8, zoomSpeedMul: 3.0, radiusTarget: 160, slowFactor: 1.0, warpMul: 1.0,
+            pulseRings: 2,
+        },
+        // ✌️ G3 V 剪刀爆发：黄色、超大向外爆发、中速节奏
+        G3_V: {
+            accentColor: 0xffff22, burst: 5.0, burstDir: 1,
+            bloomMul: 1.9, fogDensity: 0.0006, tempo: 1.15,
+            padMul: 1.0, arpMul: 2.2, zoomSpeedMul: 1.0, radiusTarget: null, slowFactor: 1.0, warpMul: 1.0,
+            pulseRings: 3,
+        },
+        // 👌 G4 OK 时间减速：紫色、中爆发、慢动作 0.4x、节奏减半、淡雾
+        G4_OK: {
+            accentColor: 0xcc44ff, burst: 1.2, burstDir: 0,
+            bloomMul: 1.5, fogDensity: 0.0002, tempo: 0.45,
+            padMul: 1.8, arpMul: 0.2, zoomSpeedMul: 0.3, radiusTarget: null, slowFactor: 0.4, warpMul: 1.0,
+            pulseRings: 1,
+        },
+        // 👍 G5 点赞脉冲：绿色、小爆发、单个脉冲波、温和Pad、中速
+        G5_THUMBUP: {
+            accentColor: 0x44ff66, burst: 1.8, burstDir: 1,
+            bloomMul: 1.35, fogDensity: 0.0005, tempo: 1.0,
+            padMul: 1.2, arpMul: 1.0, zoomSpeedMul: 1.0, radiusTarget: null, slowFactor: 1.0, warpMul: 1.0,
+            pulseRings: 2,
+        },
+        // ✊✊ G6 双拳超空间跃迁：橙色、巨大爆发、2.2x 跃迁速度、tempo 1.8x（紧张）
+        G6_DBL_FIST: {
+            accentColor: 0xff8800, burst: 4.5, burstDir: 1,
+            bloomMul: 2.1, fogDensity: 0.0012, tempo: 1.8,
+            padMul: 2.2, arpMul: 2.5, zoomSpeedMul: 3.5, radiusTarget: 1300, slowFactor: 1.0, warpMul: 2.2,
+            pulseRings: 4,
+        },
+        // ✋✋ G7 双掌超新星爆发：粉白、最大爆发、tempo 1.4x（神圣感），拉近特写
+        G7_DBL_OPEN: {
+            accentColor: 0xffaaff, burst: 7.0, burstDir: 1,
+            bloomMul: 2.6, fogDensity: 0.0003, tempo: 1.4,
+            padMul: 2.0, arpMul: 2.0, zoomSpeedMul: 2.0, radiusTarget: 250, slowFactor: 1.0, warpMul: 1.0,
+            pulseRings: 5,
+        },
+        // 👐 G8 捏合缩放：蓝色、中等爆发、中节奏，Pinch 自行控制镜头远近
+        G8_PINCH: {
+            accentColor: 0x5588ff, burst: 1.5, burstDir: 0,
+            bloomMul: 1.3, fogDensity: 0.0005, tempo: 0.9,
+            padMul: 1.0, arpMul: 1.3, zoomSpeedMul: 1.0, radiusTarget: null, slowFactor: 1.0, warpMul: 1.0,
+            pulseRings: 1,
+        },
+    };
+
+    // ---- 状态层 ----
+    const cameraState = {
+        radius: CONFIG.camera.defaultDistance,
+        theta: Math.PI / 2,
+        phi: 0,
+        zoomVelocity: 0,
+        targetRadius: CONFIG.camera.defaultDistance,
+        isFist: false,
+        isOpen: false,
+        handRotation: 0,
+        slowMotionFactor: 1.0,
+        warpActive: false,
+        warpSpeedMul: 1.0,
+        pinchTargetScale: 1.0,
+    };
+
+    const gestureState = {
+        current: 'NONE',
+        previous: 'NONE',
+        left: { type: 'UNKNOWN', confidence: 0, landmarks: null, stableCount: 0 },
+        right: { type: 'UNKNOWN', confidence: 0, landmarks: null, stableCount: 0 },
+        bothHandsStable: 0,
+        initialHandDistance: 0,
+        pinchScale: 1.0,
+    };
+
+    const audioState = {
+        ctx: null,
+        masterGain: null,
+        bgmGain: null,
+        sfxGain: null,
+        muted: true,
+        initialized: false,
+        bgmNodes: {},
+        activeLoops: new Map(),   // gestureType -> { stopFn }
+        nextArpTime: 0,
+        tempo: 1.0,
+    };
+
+    const visualState = {
+        globalTime: 0,
+        frameCounter: 0,
+        burstStrength: 0,
+        bloomPass: null,
+        originalNearStarPositions: null,
+        slowOverlayActive: false,
+        nextMeteorTime: 0,
+        accentColor: null,        // 当前手势强调色（THREE.Color），混合到粒子
+        accentColorLife: 0,       // 强调色剩余帧数（0~180），到0后自然褪色回原色
+        targetFogDensity: 0.0005, // 当前手势目标雾浓度
+        targetBloomMul: 1.0,      // 当前手势目标 bloom 倍率（×2.2 基准值）
+    };
+
+    // ---- 通用工具函数 ----
+    const Utils = {
+        lerp: (a, b, t) => a + (b - a) * t,
+        clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
+        dist2: (p1, p2) => (p1.x - p2.x) ** 2 + (p1.y - p2.y) ** 2,
+        dist3: (p1, p2) => Math.sqrt((p1.x-p2.x)**2 + (p1.y-p2.y)**2 + (p1.z||0 - (p2.z||0))**2),
+
+        hsl2rgb(h, s, l) {
+            h = ((h % 1) + 1) % 1;
+            const hue2rgb = (p, q, t) => {
+                if (t < 0) t += 1;
+                if (t > 1) t -= 1;
+                if (t < 1/6) return p + (q - p) * 6 * t;
+                if (t < 1/2) return q;
+                if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+                return p;
+            };
+            if (s === 0) return [l, l, l];
+            const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+            const p = 2 * l - q;
+            return [
+                hue2rgb(p, q, h + 1/3),
+                hue2rgb(p, q, h),
+                hue2rgb(p, q, h - 1/3),
+            ];
+        },
+
+        // 简化版3D值噪声（哈希+三线性插值）
+        _hash(x, y, z) {
+            let h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+            return h - Math.floor(h);
+        },
+        snoise3(x, y, z) {
+            const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+            const xf = x - xi, yf = y - yi, zf = z - zi;
+            const u = xf * xf * (3 - 2 * xf);
+            const v = yf * yf * (3 - 2 * yf);
+            const w = zf * zf * (3 - 2 * zf);
+            const a = this._hash(xi, yi, zi);
+            const b = this._hash(xi + 1, yi, zi);
+            const c = this._hash(xi, yi + 1, zi);
+            const d = this._hash(xi + 1, yi + 1, zi);
+            const e = this._hash(xi, yi, zi + 1);
+            const f = this._hash(xi + 1, yi, zi + 1);
+            const g = this._hash(xi, yi + 1, zi + 1);
+            const h = this._hash(xi + 1, yi + 1, zi + 1);
+            const x1 = this.lerp(a, b, u);
+            const x2 = this.lerp(c, d, u);
+            const x3 = this.lerp(e, f, u);
+            const x4 = this.lerp(g, h, u);
+            const y1 = this.lerp(x1, x2, v);
+            const y2 = this.lerp(x3, x4, v);
+            return (this.lerp(y1, y2, w) - 0.5) * 2;  // -1~1
+        },
+
+        // 创建径向渐变纹理（用于粒子/星云/光晕）
+        createRadialTexture(colorStops) {
+            const c = document.createElement('canvas');
+            c.width = 128; c.height = 128;
+            const ctx = c.getContext('2d');
+            const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+            colorStops.forEach(s => grad.addColorStop(s[0], s[1]));
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 128, 128);
+            const t = new THREE.CanvasTexture(c);
+            t.needsUpdate = true;
+            return t;
+        },
+
+        // 粒子光点纹理（与原版兼容，但增强）
+        createParticleTexture() {
+            return this.createRadialTexture([
+                [0.0, 'rgba(255,255,255,1)'],
+                [0.2, 'rgba(255,255,255,0.8)'],
+                [0.5, 'rgba(255,255,255,0.2)'],
+                [1.0, 'rgba(0,0,0,0)'],
+            ]);
+        },
+    };
+
+    /* =========================================================================
+     * T2: 音频系统 AudioMixer (BGM + SFX 合成器)
+     * ========================================================================= */
+    const AudioMixer = {
+        async init() {
+            if (audioState.initialized) return;
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                audioState.ctx = new Ctx();
+                const ctx = audioState.ctx;
+
+                audioState.masterGain = ctx.createGain();
+                audioState.masterGain.gain.value = CONFIG.audio.masterVolume;
+                audioState.masterGain.connect(ctx.destination);
+
+                audioState.bgmGain = ctx.createGain();
+                audioState.bgmGain.gain.value = audioState.muted ? 0 : 1;
+                audioState.bgmGain.connect(audioState.masterGain);
+
+                audioState.sfxGain = ctx.createGain();
+                audioState.sfxGain.gain.value = audioState.muted ? 0 : CONFIG.audio.sfxGain;
+                audioState.sfxGain.connect(audioState.masterGain);
+
+                this._startBGM();
+                audioState.initialized = true;
+                audioState.muted = false;
+                document.getElementById('audio-toggle').classList.remove('muted');
+                document.getElementById('audio-toggle').textContent = '🔊';
+                document.getElementById('click-hint').style.display = 'none';
+            } catch (e) {
+                console.warn('音频初始化失败:', e);
+            }
+        },
+
+        toggleMute() {
+            if (!audioState.initialized) {
+                this.init();
+                return false;
+            }
+            audioState.muted = !audioState.muted;
+            const ctx = audioState.ctx;
+            const target = audioState.muted ? 0 : 1;
+            const t = ctx.currentTime;
+            audioState.bgmGain.gain.cancelScheduledValues(t);
+            audioState.bgmGain.gain.linearRampToValueAtTime(target * 1, t + 0.3);
+            audioState.sfxGain.gain.cancelScheduledValues(t);
+            audioState.sfxGain.gain.linearRampToValueAtTime(target * CONFIG.audio.sfxGain, t + 0.3);
+            const btn = document.getElementById('audio-toggle');
+            if (audioState.muted) { btn.classList.add('muted'); btn.textContent = '🔇'; }
+            else { btn.classList.remove('muted'); btn.textContent = '🔊'; }
+            return audioState.muted;
+        },
+
+        setVolume(v) {
+            if (!audioState.initialized) return;
+            CONFIG.audio.masterVolume = Utils.clamp(v, 0, 1);
+            audioState.masterGain.gain.setTargetAtTime(CONFIG.audio.masterVolume, audioState.ctx.currentTime, 0.05);
+        },
+
+        // ============ BGM 三层合成 ============
+        _startBGM() {
+            const ctx = audioState.ctx;
+            const now = ctx.currentTime;
+            const bgm = audioState.bgmNodes;
+
+            // ---- Sub Drone (低沉嗡鸣 2层) ----
+            const droneGain = ctx.createGain();
+            droneGain.gain.value = CONFIG.audio.bgmDroneGain;
+            droneGain.connect(audioState.bgmGain);
+
+            bgm.droneOsc1 = ctx.createOscillator();
+            bgm.droneOsc1.type = 'sine';
+            bgm.droneOsc1.frequency.value = 55;   // A1
+            bgm.droneLfo1 = ctx.createOscillator();
+            bgm.droneLfo1.frequency.value = 0.08;
+            const lfoGain1 = ctx.createGain(); lfoGain1.gain.value = 2;
+            bgm.droneLfo1.connect(lfoGain1); lfoGain1.connect(bgm.droneOsc1.frequency);
+            bgm.droneOsc1.connect(droneGain);
+
+            bgm.droneOsc2 = ctx.createOscillator();
+            bgm.droneOsc2.type = 'sawtooth';
+            bgm.droneOsc2.frequency.value = 82.4; // E2
+            const droneLPF = ctx.createBiquadFilter();
+            droneLPF.type = 'lowpass'; droneLPF.frequency.value = 300;
+            bgm.droneOsc2Lfo = ctx.createOscillator();
+            bgm.droneOsc2Lfo.frequency.value = 0.13;
+            const lfoGain2 = ctx.createGain(); lfoGain2.gain.value = 3;
+            bgm.droneOsc2Lfo.connect(lfoGain2); lfoGain2.connect(bgm.droneOsc2.frequency);
+            bgm.droneOsc2.connect(droneLPF); droneLPF.connect(droneGain);
+
+            bgm.droneOsc1.start(now);
+            bgm.droneOsc2.start(now);
+            bgm.droneLfo1.start(now);
+            bgm.droneOsc2Lfo.start(now);
+
+            // ---- Mid Pad (缓慢和弦 Cmin→Fmin→Gmin→Abmaj) ----
+            bgm.padGain = ctx.createGain();
+            bgm.padGain.gain.value = 0;
+            bgm.padGain.connect(audioState.bgmGain);
+            const padLPF = ctx.createBiquadFilter();
+            padLPF.type = 'lowpass'; padLPF.frequency.value = 1200;
+            padLPF.connect(bgm.padGain);
+
+            const chords = [
+                [130.81, 155.56, 196.00, 261.63], // Cmin C3 Eb3 G3 C4
+                [174.61, 207.65, 261.63, 349.23], // Fmin F3 Ab3 C4 F4
+                [196.00, 233.08, 293.66, 392.00], // Gmin G3 Bb3 D4 G4
+                [207.65, 261.63, 329.63, 415.30], // Abmaj Ab3 C4 E4 Ab4
+            ];
+            bgm.padOscs = chords[0].map(() => {
+                const o = ctx.createOscillator();
+                o.type = 'triangle';
+                const g = ctx.createGain();
+                g.gain.value = 0;
+                o.connect(g); g.connect(padLPF);
+                o.start(now);
+                return { osc: o, gain: g };
+            });
+            bgm.chordIdx = 0;
+            bgm.nextChordTime = now + 8;
+
+            // ---- Arpeggio (C小调五声 稀疏) ----
+            bgm.arpGain = ctx.createGain();
+            bgm.arpGain.gain.value = CONFIG.audio.bgmArpGain;
+            bgm.arpGain.connect(audioState.bgmGain);
+            const arpHPF = ctx.createBiquadFilter();
+            arpHPF.type = 'highpass'; arpHPF.frequency.value = 800;
+            arpHPF.connect(bgm.arpGain);
+            const arpDelay = ctx.createDelay();
+            arpDelay.delayTime.value = 0.35;
+            const arpFeedback = ctx.createGain();
+            arpFeedback.gain.value = 0.5;
+            arpDelay.connect(arpFeedback); arpFeedback.connect(arpDelay);
+            arpDelay.connect(bgm.arpGain);
+            bgm.arpDelayNode = arpDelay;
+            bgm.arpScale = [523.25, 587.33, 659.25, 783.99, 880.00]; // C5 D5 E5 G5 A5
+            audioState.nextArpTime = now + 1.2;
+
+            // 启动Pad包络渐入
+            this._updatePad(now);
+            bgm.padGain.gain.linearRampToValueAtTime(CONFIG.audio.bgmPadGain, now + 3);
+        },
+
+        _updatePad(t) {
+            const ctx = audioState.ctx;
+            const bgm = audioState.bgmNodes;
+            if (!bgm.padOscs) return;
+            if (t >= bgm.nextChordTime) {
+                bgm.chordIdx = (bgm.chordIdx + 1) % 4;
+                bgm.nextChordTime = t + 8;
+            }
+            // 距离下次切换的进度 0~1
+            const progress = 1 - (bgm.nextChordTime - t) / 8;
+            const attack = progress < 0.1 ? progress / 0.1 : 1;
+            const release = progress > 0.9 ? (1 - progress) / 0.1 : 1;
+            const env = attack * release;
+            const chord = bgm.padOscs;
+            const freqs = [
+                [130.81, 155.56, 196.00, 261.63],
+                [174.61, 207.65, 261.63, 349.23],
+                [196.00, 233.08, 293.66, 392.00],
+                [207.65, 261.63, 329.63, 415.30],
+            ][bgm.chordIdx];
+            chord.forEach((c, i) => {
+                c.osc.frequency.setTargetAtTime(freqs[i], t, 0.3);
+                c.gain.gain.setTargetAtTime(0.25 * env * audioState.tempo, t, 0.3);
+            });
+        },
+
+        _updateArp(t) {
+            const ctx = audioState.ctx;
+            const bgm = audioState.bgmNodes;
+            if (!bgm.arpScale) return;
+            const interval = 1.3 / Math.sqrt(audioState.tempo);
+            while (audioState.nextArpTime <= t + 0.1) {
+                const freq = bgm.arpScale[Math.floor(Math.random() * bgm.arpScale.length)];
+                const osc = ctx.createOscillator();
+                osc.type = 'square';
+                osc.frequency.value = freq;
+                const g = ctx.createGain();
+                const st = audioState.nextArpTime;
+                g.gain.setValueAtTime(0, st);
+                g.gain.linearRampToValueAtTime(0.25, st + 0.008);
+                g.gain.exponentialRampToValueAtTime(0.001, st + 0.35);
+                osc.connect(g);
+                g.connect(bgm.arpDelayNode);
+                g.connect(bgm.arpGain);
+                osc.start(st);
+                osc.stop(st + 0.4);
+                setTimeout(() => { try { osc.disconnect(); g.disconnect(); } catch(e){} }, 600);
+                audioState.nextArpTime += interval + Math.random() * 0.4;
+            }
+        },
+
+        // ============ SFX 8种手势音效 ============
+        playGestureSFX(type) {
+            if (!audioState.initialized || audioState.muted) return;
+            const ctx = audioState.ctx;
+            const out = audioState.sfxGain;
+            const t = ctx.currentTime;
+
+            const playWhoosh = (fromFreq, toFreq, duration, gain = 1) => {
+                const bufferSize = Math.floor(ctx.sampleRate * duration);
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 2);
+                }
+                const src = ctx.createBufferSource();
+                src.buffer = buffer;
+                const bpf = ctx.createBiquadFilter();
+                bpf.type = 'bandpass'; bpf.Q.value = 2;
+                bpf.frequency.setValueAtTime(fromFreq, t);
+                bpf.frequency.exponentialRampToValueAtTime(Math.max(toFreq, 20), t + duration);
+                const g = ctx.createGain();
+                g.gain.setValueAtTime(0, t);
+                g.gain.linearRampToValueAtTime(0.5 * gain, t + duration * 0.1);
+                g.gain.exponentialRampToValueAtTime(0.001, t + duration);
+                src.connect(bpf); bpf.connect(g); g.connect(out);
+                src.start(t);
+            };
+            const playTone = (freq, type, attack, decay, gain = 1) => {
+                const osc = ctx.createOscillator();
+                osc.type = type; osc.frequency.value = freq;
+                const g = ctx.createGain();
+                g.gain.setValueAtTime(0, t);
+                g.gain.linearRampToValueAtTime(0.5 * gain, t + attack);
+                g.gain.exponentialRampToValueAtTime(0.001, t + attack + decay);
+                osc.connect(g); g.connect(out);
+                osc.start(t); osc.stop(t + attack + decay + 0.05);
+                setTimeout(() => { try { osc.disconnect(); g.disconnect(); } catch(e){} }, (attack + decay) * 1000 + 200);
+            };
+            const playSweep = (fromF, toF, oscType, duration, gain = 1) => {
+                const osc = ctx.createOscillator();
+                osc.type = oscType;
+                osc.frequency.setValueAtTime(fromF, t);
+                osc.frequency.exponentialRampToValueAtTime(Math.max(toF, 20), t + duration);
+                const g = ctx.createGain();
+                g.gain.setValueAtTime(0, t);
+                g.gain.linearRampToValueAtTime(0.35 * gain, t + 0.02);
+                g.gain.exponentialRampToValueAtTime(0.001, t + duration);
+                osc.connect(g); g.connect(out);
+                osc.start(t); osc.stop(t + duration + 0.05);
+                setTimeout(() => { try { osc.disconnect(); g.disconnect(); } catch(e){} }, duration * 1000 + 200);
+            };
+            const playChord = (freqs, oscType, duration, gain = 1) => {
+                freqs.forEach(f => playTone(f, oscType, 0.04, duration - 0.04, gain));
+            };
+
+            switch (type) {
+                case 'G1_FIST':
+                    playWhoosh(200, 2200, 0.5, 1.2);
+                    playSweep(100, 400, 'sawtooth', 0.4, 0.7);
+                    break;
+                case 'G2_OPEN':
+                    playWhoosh(2000, 150, 0.6, 1);
+                    playSweep(600, 200, 'sine', 0.5, 0.8);
+                    break;
+                case 'G3_V': {
+                    const notes = [523.25, 587.33, 659.25, 783.99, 880.00];
+                    notes.forEach((f, i) => {
+                        const osc = ctx.createOscillator();
+                        osc.type = 'square'; osc.frequency.value = f;
+                        const g = ctx.createGain();
+                        const st = t + i * 0.055;
+                        g.gain.setValueAtTime(0, st);
+                        g.gain.linearRampToValueAtTime(0.35, st + 0.01);
+                        g.gain.exponentialRampToValueAtTime(0.001, st + 0.2);
+                        osc.connect(g); g.connect(out);
+                        osc.start(st); osc.stop(st + 0.25);
+                        setTimeout(() => { try { osc.disconnect(); g.disconnect(); } catch(e){} }, 350);
+                    });
+                    break;
+                }
+                case 'G4_OK': {
+                    [523.25, 659.25, 783.99].forEach((f, i) => {
+                        const st = t + i * 0.08;
+                        const osc = ctx.createOscillator();
+                        osc.type = 'sine'; osc.frequency.value = f;
+                        const g = ctx.createGain();
+                        g.gain.setValueAtTime(0, st);
+                        g.gain.linearRampToValueAtTime(0.4, st + 0.02);
+                        g.gain.exponentialRampToValueAtTime(0.001, st + 1.0);
+                        const delay = ctx.createDelay(); delay.delayTime.value = 0.3;
+                        const fb = ctx.createGain(); fb.gain.value = 0.55;
+                        delay.connect(fb); fb.connect(delay);
+                        osc.connect(g); g.connect(delay); delay.connect(out); g.connect(out);
+                        osc.start(st); osc.stop(st + 1.1);
+                        setTimeout(() => { try { osc.disconnect(); g.disconnect(); delay.disconnect(); fb.disconnect(); } catch(e){} }, 1500);
+                    });
+                    break;
+                }
+                case 'G5_THUMBUP':
+                    [0, 0.4, 0.8].forEach(delay => playTone(65.4, 'sine', 0.02, 0.35, 1.3));
+                    playSweep(100, 1200, 'sawtooth', 0.35, 0.8);
+                    break;
+                case 'G6_DBL_FIST':
+                    playWhoosh(150, 3500, 0.8, 1.5);
+                    playSweep(80, 320, 'sawtooth', 0.9, 1.2);
+                    // 失谐拍频
+                    [110, 112].forEach(f => {
+                        const osc = ctx.createOscillator();
+                        osc.type = 'sawtooth'; osc.frequency.value = f;
+                        const g = ctx.createGain();
+                        g.gain.setValueAtTime(0, t);
+                        g.gain.linearRampToValueAtTime(0.2, t + 0.3);
+                        g.gain.linearRampToValueAtTime(0.15, t + 0.7);
+                        g.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+                        osc.connect(g); g.connect(out);
+                        osc.start(t); osc.stop(t + 1.15);
+                        setTimeout(() => { try { osc.disconnect(); g.disconnect(); } catch(e){} }, 1300);
+                    });
+                    break;
+                case 'G7_DBL_OPEN': {
+                    const bufferSize = Math.floor(ctx.sampleRate * 1.2);
+                    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        const p = i / bufferSize;
+                        data[i] = (Math.random() * 2 - 1) * Math.pow(Math.exp(-p * 3), 0.7);
+                    }
+                    const src = ctx.createBufferSource(); src.buffer = buffer;
+                    const g = ctx.createGain();
+                    g.gain.setValueAtTime(0, t);
+                    g.gain.linearRampToValueAtTime(0.8, t + 0.01);
+                    g.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+                    src.connect(g); g.connect(out);
+                    src.start(t);
+                    playChord([261.63, 329.63, 392.00, 466.16], 'triangle', 1.0, 1.1);
+                    break;
+                }
+                case 'G8_PINCH':
+                    playTone(440, 'sine', 0.01, 0.1, 0.6);
+                    break;
+            }
+        },
+
+        // 循环层（持续手势期间）
+        startLoop(type) {
+            if (!audioState.initialized || audioState.muted) return;
+            if (audioState.activeLoops.has(type)) return;
+            const ctx = audioState.ctx;
+            const out = audioState.sfxGain;
+
+            if (type === 'G1_FIST') {
+                const osc = ctx.createOscillator();
+                osc.type = 'sawtooth'; osc.frequency.value = 90;
+                const g = ctx.createGain(); g.gain.value = 0;
+                const lfo = ctx.createOscillator(); lfo.frequency.value = 0.6;
+                const lfoG = ctx.createGain(); lfoG.gain.value = 0.18;
+                lfo.connect(lfoG); lfoG.connect(g.gain);
+                osc.connect(g); g.connect(out);
+                const now = ctx.currentTime;
+                g.gain.linearRampToValueAtTime(0.22, now + 0.5);
+                osc.start(); lfo.start();
+                audioState.activeLoops.set(type, { stop: () => {
+                    const t = ctx.currentTime;
+                    g.gain.cancelScheduledValues(t);
+                    g.gain.linearRampToValueAtTime(0, t + 0.35);
+                    setTimeout(() => {
+                        try { osc.stop(); osc.disconnect(); g.disconnect(); lfo.stop(); lfo.disconnect(); lfoG.disconnect(); } catch(e){}
+                    }, 500);
+                }});
+            } else if (type === 'G2_OPEN') {
+                const osc = ctx.createOscillator();
+                osc.type = 'sine'; osc.frequency.value = 120;
+                const lfo = ctx.createOscillator(); lfo.frequency.value = 0.15;
+                const lfoG = ctx.createGain(); lfoG.gain.value = 15;
+                lfo.connect(lfoG); lfoG.connect(osc.frequency);
+                const g = ctx.createGain(); g.gain.value = 0;
+                osc.connect(g); g.connect(out);
+                const now = ctx.currentTime;
+                g.gain.linearRampToValueAtTime(0.2, now + 0.6);
+                osc.start(); lfo.start();
+                audioState.activeLoops.set(type, { stop: () => {
+                    const t = ctx.currentTime;
+                    g.gain.cancelScheduledValues(t);
+                    g.gain.linearRampToValueAtTime(0, t + 0.4);
+                    setTimeout(() => {
+                        try { osc.stop(); osc.disconnect(); g.disconnect(); lfo.stop(); lfo.disconnect(); lfoG.disconnect(); } catch(e){}
+                    }, 550);
+                }});
+            } else if (type === 'G6_DBL_FIST') {
+                const osc1 = ctx.createOscillator(); osc1.type = 'sawtooth'; osc1.frequency.value = 110;
+                const osc2 = ctx.createOscillator(); osc2.type = 'sawtooth'; osc2.frequency.value = 113;
+                const g = ctx.createGain(); g.gain.value = 0;
+                const sweep = ctx.createOscillator(); sweep.frequency.value = 0.4;
+                const sweepG = ctx.createGain(); sweepG.gain.value = 40;
+                sweep.connect(sweepG); sweepG.connect(osc1.frequency); sweepG.connect(osc2.frequency);
+                osc1.connect(g); osc2.connect(g); g.connect(out);
+                const now = ctx.currentTime;
+                g.gain.linearRampToValueAtTime(0.3, now + 0.7);
+                osc1.start(); osc2.start(); sweep.start();
+                audioState.activeLoops.set(type, { stop: () => {
+                    const t = ctx.currentTime;
+                    g.gain.cancelScheduledValues(t);
+                    g.gain.linearRampToValueAtTime(0, t + 0.6);
+                    setTimeout(() => {
+                        try { [osc1,osc2,sweep].forEach(o=>o.stop()); [osc1,osc2,sweep,g,sweepG].forEach(n=>n.disconnect()); } catch(e){}
+                    }, 800);
+                }});
+                // BGM tempo提升
+                audioState.tempo = 1.5;
+            } else if (type === 'G8_PINCH') {
+                const osc = ctx.createOscillator();
+                osc.type = 'sawtooth'; osc.frequency.value = 300;
+                const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 500;
+                const g = ctx.createGain(); g.gain.value = 0;
+                osc.connect(hp); hp.connect(g); g.connect(out);
+                const now = ctx.currentTime;
+                g.gain.linearRampToValueAtTime(0.15, now + 0.4);
+                osc.start();
+                const update = () => {
+                    if (!audioState.activeLoops.has(type)) return;
+                    const f = 200 + gestureState.pinchScale * 400;
+                    osc.frequency.setTargetAtTime(f, ctx.currentTime, 0.08);
+                    requestAnimationFrame(update);
+                };
+                requestAnimationFrame(update);
+                audioState.activeLoops.set(type, { stop: () => {
+                    const t = ctx.currentTime;
+                    g.gain.cancelScheduledValues(t);
+                    g.gain.linearRampToValueAtTime(0, t + 0.3);
+                    setTimeout(() => { try { osc.stop(); osc.disconnect(); g.disconnect(); hp.disconnect(); } catch(e){} }, 450);
+                }});
+            }
+        },
+
+        stopLoop(type) {
+            if (audioState.activeLoops.has(type)) {
+                audioState.activeLoops.get(type).stop();
+                audioState.activeLoops.delete(type);
+            }
+        },
+
+        /**
+         * 差异化驱动：按不同手势实时改变 BGM 的 tempo + Pad 音量 + Arp 音量
+         * 目标：G1 压迫低频、G2 轻快高频、G4 超慢Pad、G6 紧张满音量、G7 神圣满音量
+         */
+        setGestureProfile(tempo, padMul, arpMul) {
+            if (!audioState.initialized) return;
+            const safeTempo = Utils.clamp(tempo || 1.0, 0.2, 3.0);
+            const safePadMul = Utils.clamp(padMul || 1.0, 0, 4);
+            const safeArpMul = Utils.clamp(arpMul || 1.0, 0, 4);
+            audioState.tempo = safeTempo;
+
+            const ctx = audioState.ctx;
+            const t = ctx.currentTime;
+            if (audioState.bgmNodes.padGain) {
+                const base = CONFIG.audio.bgmPadGain;
+                audioState.bgmNodes.padGain.gain.setTargetAtTime(base * safePadMul, t, 0.12);
+            }
+            if (audioState.bgmNodes.arpGain) {
+                const base = CONFIG.audio.bgmArpGain;
+                audioState.bgmNodes.arpGain.gain.setTargetAtTime(base * safeArpMul, t, 0.08);
+            }
+            if (audioState.bgmNodes.subGain) {
+                const base = CONFIG.audio.bgmSubGain;
+                // Sub低频量随padMul变化，G1/拳头更压迫
+                audioState.bgmNodes.subGain.gain.setTargetAtTime(base * (0.7 + safePadMul * 0.5), t, 0.2);
+            }
+        },
+
+        // 每帧动画更新调用
+        update(tSec) {
+            if (!audioState.initialized) return;
+            const ctx = audioState.ctx;
+            const t = ctx.currentTime;
+            this._updatePad(t);
+            this._updateArp(t);
+        },
+    };
+
+    /* =========================================================================
+     * T4: 手势识别 HandClassifier + HandsManager
+     * ========================================================================= */
+    const HandClassifier = {
+        classify(landmarks) {
+            const wrist = landmarks[0];
+            const tips = [8, 12, 16, 20];
+            const mcps = [5, 9, 13, 17];
+
+            // 1. 弯曲计数
+            let folded = 0;
+            for (let i = 0; i < 4; i++) {
+                const dTip = Utils.dist2(landmarks[tips[i]], wrist);
+                const dMcp = Utils.dist2(landmarks[mcps[i]], wrist);
+                if (dTip < dMcp * CONFIG.gesture.foldedThreshold) folded++;
+            }
+
+            // 2. 拇指
+            const thumbTip = landmarks[4];
+            const thumbMcp = landmarks[2];
+            const thumbRatio = Math.sqrt(Utils.dist2(thumbTip, wrist)) /
+                              Math.sqrt(Utils.dist2(thumbMcp, wrist));
+            const thumbExtended = thumbRatio > CONFIG.gesture.thumbExtendedRatio;
+
+            // 3. V手势 (folded=2, 通常中指+无名弯)
+            //    食指和小指伸展 (tip远)
+            if (folded === 2) {
+                const idxExt = Utils.dist2(landmarks[8], wrist) > Utils.dist2(landmarks[5], wrist) * 1.3;
+                const pkyExt = Utils.dist2(landmarks[20], wrist) > Utils.dist2(landmarks[17], wrist) * 1.3;
+                if (idxExt && pkyExt) return { type: 'V', confidence: 0.85 };
+            }
+
+            // 4. OK手势 (thumb tip与index tip接近, 其余3指伸展)
+            const okDist = Math.sqrt(Utils.dist2(thumbTip, landmarks[8]));
+            const scaleRef = Math.sqrt(Utils.dist2(landmarks[5], wrist));
+            if (folded <= 1 && okDist < scaleRef * CONFIG.gesture.okDistanceRatio) {
+                let extCount = 0;
+                for (let i = 1; i < 4; i++) {
+                    if (Utils.dist2(landmarks[tips[i]], wrist) > Utils.dist2(landmarks[mcps[i]], wrist) * 1.3) extCount++;
+                }
+                if (extCount >= 2) return { type: 'OK', confidence: 0.9 };
+            }
+
+            // 5. THUMBUP (4指全弯 + 拇指伸展 + 拇指Y比腕高很多(竖起))
+            if (folded === 4 && thumbExtended && thumbTip.y < wrist.y - 0.08) {
+                return { type: 'THUMBUP', confidence: 0.88 };
+            }
+
+            // 6. 默认
+            if (folded >= 3) return { type: 'FIST', confidence: 0.9 };
+            if (folded === 0 && thumbExtended) return { type: 'OPEN', confidence: 0.85 };
+            return { type: 'UNKNOWN', confidence: 0.3 };
+        }
+    };
+
+    const HandsManager = {
+        update(multiHandLandmarks) {
+            const result = {
+                current: 'NONE',
+                left: null, right: null,
+                changed: false,
+                pinchScale: 1.0,
+            };
+
+            if (!multiHandLandmarks || multiHandLandmarks.length === 0) {
+                this._stabilize('left', { type: 'UNKNOWN', confidence: 0 });
+                this._stabilize('right', { type: 'UNKNOWN', confidence: 0 });
+                gestureState.bothHandsStable = 0;
+            } else {
+                // 分配左右手（MediaPipe坐标镜像：x小→左手）
+                const handsByX = multiHandLandmarks.map(lm => ({
+                    landmarks: lm,
+                    wristX: lm[0].x,
+                })).sort((a, b) => a.wristX - b.wristX);
+
+                const leftLm = handsByX[0]?.landmarks;
+                const rightLm = handsByX.length > 1 ? handsByX[1].landmarks : null;
+
+                const leftRaw = leftLm ? HandClassifier.classify(leftLm) : { type: 'UNKNOWN', confidence: 0 };
+                const rightRaw = rightLm ? HandClassifier.classify(rightLm) : { type: 'UNKNOWN', confidence: 0 };
+
+                this._stabilize('left', leftRaw, leftLm);
+                this._stabilize('right', rightRaw, rightLm);
+            }
+
+            result.left = gestureState.left;
+            result.right = gestureState.right;
+
+            // 双手存在判断（防抖：连续1帧双手同时识别就进入，提高响应速度）
+            const bothPresent = (gestureState.left.type !== 'UNKNOWN' && gestureState.right.type !== 'UNKNOWN');
+            if (bothPresent) gestureState.bothHandsStable++;
+            else gestureState.bothHandsStable = 0;
+            const bothStable = gestureState.bothHandsStable >= 1;  // 原=2 → 1：双手手势立刻响应
+
+            // 距离计算 & 捏合缩放（G8）
+            if (bothStable && gestureState.left.landmarks && gestureState.right.landmarks) {
+                const lw = gestureState.left.landmarks[0];
+                const rw = gestureState.right.landmarks[0];
+                const d = Math.sqrt(Utils.dist2(lw, rw));
+                if (gestureState.initialHandDistance === 0) gestureState.initialHandDistance = d;
+                const scale = Utils.clamp(d / gestureState.initialHandDistance, CONFIG.gesture.pinchMin, CONFIG.gesture.pinchMax);
+                gestureState.pinchScale = Utils.lerp(gestureState.pinchScale, scale, 0.15);
+                result.pinchScale = gestureState.pinchScale;
+            } else {
+                gestureState.initialHandDistance = 0;
+                gestureState.pinchScale = Utils.lerp(gestureState.pinchScale, 1.0, 0.05);
+                result.pinchScale = gestureState.pinchScale;
+            }
+
+            // 组合判断
+            const lt = gestureState.left.type;
+            const rt = gestureState.right.type;
+            let current = 'NONE';
+
+            if (bothStable) {
+                if (lt === 'FIST' && rt === 'FIST') current = 'G6_DBL_FIST';
+                else if (lt === 'OPEN' && rt === 'OPEN') {
+                    // 区分G7（双张开）与 G8（捏合）：降低阈值 0.20 → 0.12，更灵敏
+                    if (gestureState.initialHandDistance > 0 &&
+                        Math.abs(gestureState.pinchScale - 1.0) > 0.12) current = 'G8_PINCH';
+                    else current = 'G7_DBL_OPEN';
+                }
+                else if ((lt === 'FIST' && rt !== 'UNKNOWN') || (rt === 'FIST' && lt !== 'UNKNOWN')) {
+                    // 只有一个拳，另一手张开 → 按单手握拳
+                    current = lt === 'FIST' ? 'G1_FIST' : 'G1_FIST';
+                } else {
+                    // 其他双手情况，取主导单手手势
+                    const dominant = gestureState.left.confidence >= gestureState.right.confidence
+                        ? gestureState.left : gestureState.right;
+                    current = this._mapSingle(dominant.type);
+                }
+            } else {
+                // 单手
+                const single = (lt !== 'UNKNOWN') ? gestureState.left :
+                              ((rt !== 'UNKNOWN') ? gestureState.right : null);
+                current = single ? this._mapSingle(single.type) : 'NONE';
+            }
+
+            result.current = current;
+            result.changed = (gestureState.current !== current);
+            gestureState.previous = gestureState.current;
+            gestureState.current = current;
+
+            return result;
+        },
+
+        _mapSingle(t) {
+            switch (t) {
+                case 'FIST': return 'G1_FIST';
+                case 'OPEN': return 'G2_OPEN';
+                case 'V':    return 'G3_V';
+                case 'OK':   return 'G4_OK';
+                case 'THUMBUP': return 'G5_THUMBUP';
+                default: return 'NONE';
+            }
+        },
+
+        _stabilize(side, raw, landmarks = null) {
+            const state = gestureState[side];
+            if (state.type === raw.type) state.stableCount++;
+            else state.stableCount = 1;
+            if (state.stableCount >= CONFIG.gesture.hysteresis) {
+                if (state.type !== raw.type) state.stableCount = CONFIG.gesture.hysteresis;
+                state.type = raw.type;
+                state.confidence = raw.confidence;
+            }
+            state.landmarks = landmarks;
+        },
+    };
+
+    /* =========================================================================
+     * Three.js 初始化 (T6 T7 集成)
+     * ========================================================================= */
+    let scene, camera, renderer, composer, bloomPass;
+    let planetSystem, ringSystem1, ringSystem2;
+    let starFar, starNear, nebulaSprites = [], meteors = [], lensflareSprite;
+    let pulseRings = [];
+
+    // 初始化
+    function initThree() {
+        const container = document.getElementById('canvas-container');
+
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x020008, 0.0005);
+
+        camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 4000);
+        camera.position.set(0, 0, CONFIG.camera.defaultDistance);
+
+        renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const renderScene = new RenderPass(scene, camera);
+        bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
+        bloomPass.threshold = 0;
+        bloomPass.strength = 2.2;
+        bloomPass.radius = 0.55;
+        visualState.bloomPass = bloomPass;
+
+        composer = new EffectComposer(renderer);
+        composer.addPass(renderScene);
+        composer.addPass(bloomPass);
+
+        const particleTex = Utils.createParticleTexture();
+        _createPlanet(particleTex);
+        _createRings(particleTex);
+        _createStarfield(particleTex);
+        _createNebula();
+        _createMeteorPool();
+        _createLensflare();
+
+        window.addEventListener('resize', onWindowResize);
+    }
+
+    function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        composer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // ----- Planet -----
+    function _createPlanet(tex) {
+        const N = CONFIG.planet.particleCount;
+        const geo = new THREE.BufferGeometry();
+        const pos = new Float32Array(N * 3);
+        const col = new Float32Array(N * 3);
+        const original = new Float32Array(N * 3);
+        const hueOffsets = new Float32Array(N);
+
+        for (let i = 0; i < N; i++) {
+            const u = Math.random();
+            const v = Math.random();
+            const theta = 2 * Math.PI * u;
+            const phi = Math.acos(2 * v - 1);
+            let r = 50;
+            if (Math.random() > 0.8) r = 50 * Math.random();
+            const x = r * Math.sin(phi) * Math.cos(theta);
+            const y = r * Math.sin(phi) * Math.sin(theta);
+            const z = r * Math.cos(phi);
+            pos[i*3] = x; pos[i*3+1] = y; pos[i*3+2] = z;
+            original[i*3] = x; original[i*3+1] = y; original[i*3+2] = z;
+            hueOffsets[i] = Math.random();
+            const [r2, g2, b2] = Utils.hsl2rgb(0.55 + Math.random() * 0.22, 1.0, 0.55 + Math.random() * 0.2);
+            col[i*3] = r2; col[i*3+1] = g2; col[i*3+2] = b2;
+        }
+
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        geo.userData = { original, hueOffsets };
+
+        const mat = new THREE.PointsMaterial({
+            size: CONFIG.planet.size,
+            map: tex,
+            transparent: true,
+            opacity: 0.92,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            vertexColors: true,
+            sizeAttenuation: true,
+        });
+
+        planetSystem = new THREE.Points(geo, mat);
+        planetSystem.renderOrder = 2;
+        scene.add(planetSystem);
+    }
+
+    // ----- Rings -----
+    function _createRings(tex) {
+        const make = (inner, outer, N, rotX, rotZ, colorHex, ringIdx) => {
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(N * 3);
+            const angles = new Float32Array(N);
+            const radii = new Float32Array(N);
+            const heights = new Float32Array(N);
+            for (let i = 0; i < N; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const r = Utils.lerp(inner, outer, Math.random());
+                const x = r * Math.cos(angle);
+                const y = (Math.random() - 0.5) * 3;
+                const z = r * Math.sin(angle);
+                pos[i*3] = x; pos[i*3+1] = y; pos[i*3+2] = z;
+                angles[i] = angle;
+                radii[i] = r;
+                heights[i] = y;
+            }
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.userData = { angles, radii, heights, direction: (ringIdx === 0 ? -1 : 1) };
+            const mat = new THREE.PointsMaterial({
+                color: colorHex,
+                size: 2,
+                map: tex,
+                transparent: true,
+                opacity: 0.72,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                sizeAttenuation: true,
+            });
+            const sys = new THREE.Points(geo, mat);
+            sys.rotation.x = rotX; sys.rotation.z = rotZ;
+            sys.renderOrder = 1;
+            return sys;
+        };
+        ringSystem1 = make(70, 110, CONFIG.ring.count1, Math.PI / 3, Math.PI / 6, 0xff00aa, 0); // 品红
+        ringSystem2 = make(85, 145, CONFIG.ring.count2, -Math.PI / 4, -Math.PI / 8, 0xaa00ff, 1); // 青紫
+        scene.add(ringSystem1);
+        scene.add(ringSystem2);
+    }
+
+    // ----- Starfield -----
+    function _createStarfield(tex) {
+        const palettes = {
+            far: [[1,1,1], [0.7,0.85,1], [0.7,1,0.95]],  // 白/淡蓝/淡青
+            near: [[0,1,1], [0.8,0,1], [1,0,0.7], [1,1,1]], // 青/紫/品红/白
+        };
+        const build = (count, radius, sizeRange, palette, storeName) => {
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(count * 3);
+            const col = new Float32Array(count * 3);
+            const sizes = new Float32Array(count);
+            const original = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                const u = Math.random(), v = Math.random();
+                const theta = 2 * Math.PI * u;
+                const phi = Math.acos(2 * v - 1);
+                const r = radius * (0.85 + Math.random() * 0.15);
+                const x = r * Math.sin(phi) * Math.cos(theta);
+                const y = r * Math.sin(phi) * Math.sin(theta);
+                const z = r * Math.cos(phi);
+                pos[i*3] = x; pos[i*3+1] = y; pos[i*3+2] = z;
+                original[i*3] = x; original[i*3+1] = y; original[i*3+2] = z;
+                const p = palette[Math.floor(Math.random() * palette.length)];
+                const l = 0.6 + Math.random() * 0.4;
+                col[i*3] = p[0] * l; col[i*3+1] = p[1] * l; col[i*3+2] = p[2] * l;
+                sizes[i] = sizeRange[0] + Math.random() * (sizeRange[1] - sizeRange[0]);
+            }
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+            geo.userData = { original, sizes, blinkPhases: new Float32Array(count).map(() => Math.random() * 6.28) };
+            const mat = new THREE.PointsMaterial({
+                size: sizeRange[1],
+                map: tex,
+                transparent: true,
+                opacity: 0.9,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                vertexColors: true,
+                sizeAttenuation: false,
+            });
+            const sys = new THREE.Points(geo, mat);
+            sys.renderOrder = 0;
+            scene.add(sys);
+            return sys;
+        };
+        starFar = build(CONFIG.background.starFarCount, CONFIG.background.starFarRadius, [0.6, 1.4], palettes.far, 'far');
+        starNear = build(CONFIG.background.starNearCount, CONFIG.background.starNearRadius, [1.2, 3.0], palettes.near, 'near');
+    }
+
+    // ----- Nebula -----
+    function _createNebula() {
+        const defs = [
+            { col: [0.33, 0, 0.67], size: 1600, pos: [ 400,  250, -500], rot:  0.0003 },
+            { col: [0.13, 0, 0.53], size: 1400, pos: [-300, -200, -400], rot: -0.0002 },
+            { col: [0, 0.2, 0.67],   size: 1200, pos: [-150,  350, -600], rot:  0.0001 },
+            { col: [0, 0.67, 0.67],  size:  900, pos: [ 450, -300, -250], rot: -0.0004 },
+            { col: [0.67, 0, 0.67],  size:  850, pos: [   0, -120, -700], rot:  0.00025 },
+        ];
+        defs.forEach(d => {
+            const stops = [
+                [0.0, `rgba(${Math.floor(d.col[0]*255)},${Math.floor(d.col[1]*255)},${Math.floor(d.col[2]*255)},0.55)`],
+                [0.3, `rgba(${Math.floor(d.col[0]*255)},${Math.floor(d.col[1]*255)},${Math.floor(d.col[2]*255)},0.25)`],
+                [0.65, `rgba(${Math.floor(d.col[0]*120)},${Math.floor(d.col[1]*120)},${Math.floor(d.col[2]*180)},0.08)`],
+                [1.0, 'rgba(0,0,0,0)'],
+            ];
+            const tex = Utils.createRadialTexture(stops);
+            const mat = new THREE.SpriteMaterial({
+                map: tex,
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                opacity: 0.45,
+            });
+            const s = new THREE.Sprite(mat);
+            s.position.set(d.pos[0], d.pos[1], d.pos[2]);
+            s.scale.set(d.size, d.size, 1);
+            s.renderOrder = 0;
+            s.userData.rotSpeed = d.rot;
+            scene.add(s);
+            nebulaSprites.push(s);
+        });
+    }
+
+    // ----- Meteor Pool -----
+    function _createMeteorPool() {
+        for (let i = 0; i < CONFIG.background.meteorPoolSize; i++) {
+            const points = [];
+            points.push(new THREE.Vector3(0, 0, 0));
+            points.push(new THREE.Vector3(0, 0, 0));
+            const geo = new THREE.BufferGeometry().setFromPoints(points);
+            const mat = new THREE.LineBasicMaterial({
+                color: 0x00ffff,
+                transparent: true,
+                opacity: 0,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+            });
+            const line = new THREE.Line(geo, mat);
+            line.userData = {
+                active: false,
+                velocity: new THREE.Vector3(),
+                life: 0,
+                maxLife: 80,
+            };
+            meteors.push(line);
+            scene.add(line);
+        }
+        visualState.nextMeteorTime = performance.now() + 8000 + Math.random() * 15000;
+    }
+    function _spawnMeteor() {
+        const m = meteors.find(m => !m.userData.active);
+        if (!m) return;
+        // 起点：球壳随机位置
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const R = CONFIG.background.starNearRadius * 0.95;
+        const sx = R * Math.sin(phi) * Math.cos(theta);
+        const sy = R * Math.sin(phi) * Math.sin(theta);
+        const sz = R * Math.cos(phi);
+        // 方向：朝内偏转，带点横向
+        const dir = new THREE.Vector3(-sx, -sy + 20, -sz + 30).normalize();
+        const speed = 35;
+        m.userData.active = true;
+        m.userData.life = 0;
+        m.userData.velocity.copy(dir).multiplyScalar(speed);
+        const pos = m.geometry.attributes.position;
+        pos.setXYZ(0, sx, sy, sz);
+        pos.setXYZ(1, sx, sy, sz);
+        pos.needsUpdate = true;
+        m.material.opacity = 0;
+    }
+
+    // ----- Lensflare -----
+    function _createLensflare() {
+        const stops = [
+            [0.0, 'rgba(255,255,255,0.8)'],
+            [0.15, 'rgba(0,255,255,0.45)'],
+            [0.4, 'rgba(170,0,255,0.12)'],
+            [1.0, 'rgba(0,0,0,0)'],
+        ];
+        const tex = Utils.createRadialTexture(stops);
+        const mat = new THREE.SpriteMaterial({
+            map: tex,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            opacity: 0.6,
+        });
+        lensflareSprite = new THREE.Sprite(mat);
+        lensflareSprite.position.set(0, 0, 0);
+        lensflareSprite.scale.set(400, 400, 1);
+        lensflareSprite.renderOrder = 1;
+        scene.add(lensflareSprite);
+    }
+
+    /* =========================================================================
+     * T8: VFX (视觉特效)
+     * ========================================================================= */
+    const VFX = {
+        /**
+         * 爆炸/收缩脉冲：将粒子位移向外或向内
+         * dir: 1=向外爆发, -1=向内收缩
+         * strength: 强度（加到 burstStrength，按 0.92 指数衰减）
+         * accentColor?: 可选强调色（十六进制），设置星球粒子的颜色偏移
+         */
+        burst(dir, strength, accentColor) {
+            visualState.burstStrength += strength * (dir === 'out' || dir > 0 ? 1 : -1);
+            if (accentColor != null) {
+                visualState.accentColor = new THREE.Color(accentColor);
+                visualState.accentColorLife = 180;   // 颜色渐变存在 180 帧≈6秒
+            }
+        },
+
+        /**
+         * 脉冲环（多个环同时从中心扩散）
+         * color: 脉冲环颜色（十六进制）
+         * count: 环的数量（1~5）
+         */
+        pulse(color, count) {
+            const ringColor = color != null ? color : 0x00ffff;
+            const n = Math.max(1, Math.min(5, count || 1));
+            for (let i = 0; i < n; i++) {
+                const delay = i * 3;     // 环之间间隔 3 帧
+                const ringGeo = new THREE.RingGeometry(40 + i * 15, 45 + i * 15, 96);
+                const ringMat = new THREE.MeshBasicMaterial({
+                    color: ringColor,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.9,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false,
+                });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.lookAt(camera.position);
+                ring.userData = {
+                    active: true, life: -delay, maxLife: 48 + n * 8,
+                    initialInner: 40 + i * 15, initialOuter: 45 + i * 15,
+                    finalInner: 220 + i * 25, finalOuter: 240 + i * 25,
+                };
+                pulseRings.push(ring);
+                scene.add(ring);
+            }
+        },
+
+        /**
+         * 时间减速（慢动作）
+         * active: true 启用 / false 停用
+         * factor: 0.2~1.0 时间流速，越小越慢；默认 0.4
+         */
+        slowMotion(active, factor) {
+            const overlay = document.getElementById('slow-overlay');
+            if (active) {
+                cameraState.slowMotionFactor = Utils.clamp(factor || 0.4, 0.1, 1.0);
+                if (!visualState.slowOverlayActive) {
+                    overlay.classList.add('active');
+                    visualState.slowOverlayActive = true;
+                }
+            } else {
+                cameraState.slowMotionFactor = 1.0;
+                if (visualState.slowOverlayActive) {
+                    overlay.classList.remove('active');
+                    visualState.slowOverlayActive = false;
+                }
+            }
+        },
+
+        /**
+         * 跃迁（拉伸近星 + 镜头加速）
+         * active: true 启用 / false 停用
+         * speedMul: 跃迁强度（1~5），越大镜头转越快、拉伸越强；默认 1
+         */
+        warp(active, speedMul) {
+            cameraState.warpActive = !!active;
+            cameraState.warpSpeedMul = active ? Utils.clamp(speedMul || 1.0, 1, 5) : 1.0;
+            if (active) {
+                if (!visualState.originalNearStarPositions) {
+                    const arr = starNear.geometry.attributes.position.array;
+                    visualState.originalNearStarPositions = new Float32Array(arr);
+                }
+            } else {
+                if (visualState.originalNearStarPositions) {
+                    starNear.geometry.attributes.position.array.set(visualState.originalNearStarPositions);
+                    starNear.geometry.attributes.position.needsUpdate = true;
+                    visualState.originalNearStarPositions = null;
+                }
+            }
+        },
+    };
+
+    /* =========================================================================
+     * 动画循环 (整合各模块 update)
+     * ========================================================================= */
+    function updateCamera() {
+        // 1. 旋转
+        if (Math.abs(cameraState.handRotation) > 0.1) {
+            cameraState.phi += cameraState.handRotation * CONFIG.camera.rotationSpeedMultiplier;
+        }
+
+        // 2. 缩放（由 cameraState.activeGestureZoomMul 决定倍率）
+        const warpMul = cameraState.warpActive ? (1.5 * (cameraState.warpSpeedMul || 1.0)) : 1.0;
+        const zoomMul = cameraState.activeGestureZoomMul || 1.0;
+        if (cameraState.isFist) {
+            cameraState.zoomVelocity += 0.5 * warpMul * zoomMul;
+        } else if (cameraState.isOpen) {
+            cameraState.targetRadius = CONFIG.camera.minDistance;
+            const diff = cameraState.radius - CONFIG.camera.minDistance;
+            cameraState.zoomVelocity = -diff * 0.05 * zoomMul;
+        } else {
+            cameraState.zoomVelocity *= 0.9;
+        }
+        // 如果当前手势定义了目标半径（如 G6=1300, G1=900），直接拉近/拉远
+        if (cameraState.activeGestureRadiusTarget != null) {
+            const tgt = cameraState.activeGestureRadiusTarget;
+            const diff = tgt - cameraState.radius;
+            cameraState.zoomVelocity += diff * 0.003 * zoomMul;
+        }
+        cameraState.radius += cameraState.zoomVelocity;
+        cameraState.radius = Utils.clamp(cameraState.radius, CONFIG.camera.minDistance, CONFIG.camera.maxDistance);
+
+        // 3. 自然自转 & 跃迁额外旋转
+        if (!cameraState.isFist && !cameraState.isOpen && Math.abs(cameraState.handRotation) < 0.1) {
+            cameraState.phi -= 0.0012;
+        }
+        if (cameraState.warpActive) cameraState.phi += 0.012 * (cameraState.warpSpeedMul || 1.0);
+
+        camera.position.x = cameraState.radius * Math.sin(cameraState.theta) * Math.sin(cameraState.phi);
+        camera.position.y = cameraState.radius * Math.cos(cameraState.theta);
+        camera.position.z = cameraState.radius * Math.sin(cameraState.theta) * Math.cos(cameraState.phi);
+        camera.lookAt(0, 0, 0);
+
+        // 4. G8 星球缩放
+        const targetScale = cameraState.pinchTargetScale;
+        const cur = planetSystem.scale.x;
+        const ns = Utils.lerp(cur, targetScale, 0.08);
+        planetSystem.scale.setScalar(ns);
+    }
+
+    function updatePlanetDynamics() {
+        const geo = planetSystem.geometry;
+        const pos = geo.attributes.position;
+        const col = geo.attributes.color;
+        const { original, hueOffsets } = geo.userData;
+        const N = CONFIG.planet.particleCount;
+        const BATCH = Math.floor(N / 20);
+        const base = (visualState.frameCounter % 20) * BATCH;
+        const gt = visualState.globalTime;
+
+        // 计算是否有强调色需要混合
+        const hasAccent = visualState.accentColor && visualState.accentColorLife > 0;
+        let accentR = 0, accentG = 0, accentB = 0, accentT = 0;
+        if (hasAccent) {
+            // accentT: 褪色系数（1=完全使用强调色, 0=完全原色），线性从 0.7 → 0
+            accentT = Math.min(0.7, visualState.accentColorLife / 180 * 0.7);
+            accentR = visualState.accentColor.r;
+            accentG = visualState.accentColor.g;
+            accentB = visualState.accentColor.b;
+            visualState.accentColorLife--;
+        }
+
+        for (let i = base; i < base + BATCH; i++) {
+            const ox = original[i*3], oy = original[i*3+1], oz = original[i*3+2];
+            const rlen = Math.sqrt(ox*ox + oy*oy + oz*oz) || 1;
+            const nx = ox / rlen, ny = oy / rlen, nz = oz / rlen;
+            const noise = Utils.snoise3(ox * 0.02 + gt * 0.35, oy * 0.02, oz * 0.02) * 1.6;
+            const breathe = Math.sin(gt * 1.25 + i * 0.001) * 0.9;
+            const burst = visualState.burstStrength * (0.9 + Math.random() * 0.4);
+            const newR = 50 + noise + breathe + burst;
+            pos.setXYZ(i, nx * newR, ny * newR, nz * newR);
+            const hue = 0.52 + 0.24 * (((gt * 0.09) + hueOffsets[i] + ny / 2.8) % 1);
+            const lig = 0.53 + 0.22 * Math.sin(gt * 2.2 + i * 0.003);
+            let [r2, g2, b2] = Utils.hsl2rgb(Utils.clamp(hue, 0, 1), 1.0, Utils.clamp(lig, 0.35, 0.85));
+            if (hasAccent) {
+                r2 = Utils.lerp(r2, accentR, accentT);
+                g2 = Utils.lerp(g2, accentG, accentT);
+                b2 = Utils.lerp(b2, accentB, accentT);
+            }
+            col.setXYZ(i, r2, g2, b2);
+        }
+        pos.needsUpdate = true;
+        col.needsUpdate = true;
+        planetSystem.rotation.y = gt * 0.02;
+
+        // burst 指数衰减
+        visualState.burstStrength *= 0.92;
+        if (Math.abs(visualState.burstStrength) < 0.001) visualState.burstStrength = 0;
+
+        // 雾浓度 & bloom 强度 缓动
+        if (scene && scene.fog) {
+            scene.fog.density = Utils.lerp(scene.fog.density, visualState.targetFogDensity, 0.04);
+        }
+        if (visualState.bloomPass) {
+            const base = 2.2;
+            const target = base * visualState.targetBloomMul;
+            visualState.bloomPass.strength = Utils.lerp(visualState.bloomPass.strength, target, 0.05);
+        }
+    }
+
+    function updateRingDynamics() {
+        const gt = visualState.globalTime;
+        [ringSystem1, ringSystem2].forEach((sys, sIdx) => {
+            const { angles, radii, heights, direction } = sys.geometry.userData;
+            const pos = sys.geometry.attributes.position;
+            const N = angles.length;
+            for (let i = 0; i < N; i++) {
+                // 差速：r越小越快
+                const angularVel = (0.0009 + (150 - radii[i]) / 150 * 0.0042) * direction;
+                angles[i] += angularVel;
+                const r = radii[i] + Math.sin(gt * 0.9 + angles[i] * 3) * 0.7;
+                const h = heights[i] + Math.sin(gt * 1.4 + angles[i] * 5.2) * 0.45;
+                const x = Math.cos(angles[i]) * r;
+                const z = Math.sin(angles[i]) * r;
+                pos.setXYZ(i, x, h, z);
+            }
+            pos.needsUpdate = true;
+        });
+    }
+
+    function updateBackground() {
+        const gt = visualState.globalTime;
+        // 星空视差旋转
+        starFar.rotation.y = gt * 0.0022;
+        starNear.rotation.y = gt * 0.0055;
+
+        // 近星闪烁
+        const nearUd = starNear.geometry.userData;
+        const nearCol = starNear.geometry.attributes.color;
+        const N = CONFIG.background.starNearCount;
+        const blinkBatch = Math.floor(N / 10);
+        const bBase = (visualState.frameCounter % 10) * blinkBatch;
+        for (let i = bBase; i < bBase + blinkBatch; i++) {
+            if (i >= N) break;
+            const phase = nearUd.blinkPhases[i] + gt * 1.2;
+            const blink = 0.7 + 0.5 * Math.sin(phase);
+            // 原始亮度存储在 original 颜色（近似）
+            // 简单乘以 blink 因子
+            const r = nearCol.array[i*3], g = nearCol.array[i*3+1], b = nearCol.array[i*3+2];
+            const origL = 1 / Math.max(0.5, Math.max(r, Math.max(g, b)));
+            nearCol.array[i*3] = Utils.clamp(r * origL * blink, 0, 1);
+            nearCol.array[i*3+1] = Utils.clamp(g * origL * blink, 0, 1);
+            nearCol.array[i*3+2] = Utils.clamp(b * origL * blink, 0, 1);
+        }
+        nearCol.needsUpdate = true;
+
+        // 星云缓慢旋转（Sprite rotation是材质rotation）
+        nebulaSprites.forEach(s => {
+            s.material.rotation += s.userData.rotSpeed;
+        });
+
+        // 跃迁 warp：拉伸近星
+        if (cameraState.warpActive && visualState.originalNearStarPositions) {
+            const org = visualState.originalNearStarPositions;
+            const arr = starNear.geometry.attributes.position.array;
+            const camDir = new THREE.Vector3().subVectors(new THREE.Vector3(0,0,0), camera.position).normalize();
+            for (let i = 0; i < N; i++) {
+                const ox = org[i*3], oy = org[i*3+1], oz = org[i*3+2];
+                const len = Math.sqrt(ox*ox + oy*oy + oz*oz) || 1;
+                const sx = ox / len, sy = oy / len, sz = oz / len;
+                const stretch = 1 + Math.max(0, (sx*camDir.x + sy*camDir.y + sz*camDir.z)) * 0.05;
+                arr[i*3] = ox * stretch;
+                arr[i*3+1] = oy * stretch;
+                arr[i*3+2] = oz * stretch;
+            }
+            starNear.geometry.attributes.position.needsUpdate = true;
+        }
+
+        // 光晕随相机偏移
+        if (lensflareSprite) {
+            const offset = new THREE.Vector3(camera.position.x * -0.03, camera.position.y * -0.03, 0);
+            lensflareSprite.position.copy(offset);
+            const pulse = 0.85 + 0.25 * Math.sin(gt * 1.7);
+            lensflareSprite.material.opacity = 0.45 * pulse;
+            lensflareSprite.scale.set(400 * pulse, 400 * pulse, 1);
+        }
+
+        // 流星 Spawn
+        if (performance.now() >= visualState.nextMeteorTime) {
+            _spawnMeteor();
+            visualState.nextMeteorTime = performance.now() + 10000 + Math.random() * 22000;
+        }
+        // 流星 Update
+        meteors.forEach(m => {
+            if (!m.userData.active) return;
+            m.userData.life++;
+            const life = m.userData.life;
+            const maxLife = m.userData.maxLife;
+            const pos = m.geometry.attributes.position;
+            const tailStart = new THREE.Vector3(pos.array[0], pos.array[1], pos.array[2]);
+            const head = new THREE.Vector3(pos.array[3], pos.array[4], pos.array[5]);
+            head.add(m.userData.velocity);
+            // 尾迹：尾->头 延迟收缩
+            const followT = Math.max(0, life - 8) / maxLife;
+            const newTail = new THREE.Vector3().lerpVectors(tailStart, head, Utils.clamp(followT * 1.2, 0, 0.95));
+            pos.setXYZ(0, newTail.x, newTail.y, newTail.z);
+            pos.setXYZ(1, head.x, head.y, head.z);
+            pos.needsUpdate = true;
+            // 透明度 0 → 1 → 0
+            const prog = life / maxLife;
+            m.material.opacity = prog < 0.2 ? prog / 0.2 : (1 - (prog - 0.2) / 0.8);
+            if (life >= maxLife) {
+                m.userData.active = false;
+                m.material.opacity = 0;
+            }
+        });
+
+        // Pulse Rings（支持延迟启动 + 自定义最终半径）
+        for (let i = pulseRings.length - 1; i >= 0; i--) {
+            const ring = pulseRings[i];
+            ring.userData.life++;
+            const life = ring.userData.life;
+            const maxLife = ring.userData.maxLife;
+            if (life < 0) {
+                // 还在等待启动延迟期，隐藏
+                ring.material.opacity = 0;
+                continue;
+            }
+            const t = Math.min(1, life / maxLife);
+            const finalInner = ring.userData.finalInner != null ? ring.userData.finalInner : 210;
+            const finalOuter = ring.userData.finalOuter != null ? ring.userData.finalOuter : 230;
+            const inner = Utils.lerp(ring.userData.initialInner, finalInner, t);
+            const outer = Utils.lerp(ring.userData.initialOuter, finalOuter, t);
+            ring.geometry.dispose();
+            ring.geometry = new THREE.RingGeometry(inner, outer, 96);
+            ring.material.opacity = 1 - t;
+            ring.lookAt(camera.position);
+            if (life >= maxLife) {
+                scene.remove(ring);
+                ring.geometry.dispose();
+                ring.material.dispose();
+                pulseRings.splice(i, 1);
+            }
+        }
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        const smFactor = cameraState.slowMotionFactor || 1.0;
+        visualState.globalTime += 0.005 * smFactor;
+        visualState.frameCounter++;
+
+        updateBackground();
+        updatePlanetDynamics();
+        updateRingDynamics();
+        updateCamera();
+        AudioMixer.update(visualState.globalTime);
+
+        composer.render();
+    }
+
+    /* =========================================================================
+     * MediaPipe 集成 (T4 + T5 手势→行为映射)
+     * ========================================================================= */
+    const previewCanvas = document.getElementById('webcam-preview');
+    const previewCtx = previewCanvas.getContext('2d');
+    const statusEl = document.getElementById('gesture-status');
+    const loadingEl = document.getElementById('loading');
+    const gesturePanelEl = document.getElementById('gesture-panel');
+
+    const GESTURE_META = {
+        NONE:         { icon: '🛸', name: '等待手势',   sub: 'GESTURE READY' },
+        G1_FIST:      { icon: '✊',  name: '握拳推进',   sub: 'CAMERA PULL BACK' },
+        G2_OPEN:      { icon: '✋',  name: '张开引力',   sub: 'CAMERA PULL IN' },
+        G3_V:         { icon: '✌️', name: '剪刀爆发',   sub: 'PARTICLE BURST' },
+        G4_OK:        { icon: '👌', name: '时间减速',   sub: 'TIME DILATION' },
+        G5_THUMBUP:   { icon: '👍', name: '点赞脉冲',   sub: 'PULSE BEAM' },
+        G6_DBL_FIST:  { icon: '✊✊',name: '超空间跃迁', sub: 'HYPERSPACE WARP' },
+        G7_DBL_OPEN:  { icon: '✋✋',name: '超新星爆发', sub: 'SUPERNOVA' },
+        G8_PINCH:     { icon: '👐', name: '捏合缩放',   sub: 'PINCH ZOOM' },
+    };
+
+    const LOOP_GESTURES = new Set(['G1_FIST', 'G2_OPEN', 'G6_DBL_FIST', 'G8_PINCH']);
+
+    /* =========================================================
+     * 工具：将任意来源（MediaPipe手势/兜底按钮）的手势效果
+     *       统一应用到 Camera/UI/Audio/VFX 四大子系统
+     * =======================================================*/
+    const _effectState = { lastGesture: 'NONE' };
+    function applyGestureEffects(g, opts = {}) {
+        const changed = opts.changed !== undefined ? opts.changed : (g !== _effectState.lastGesture);
+        const prev = opts.prev !== undefined ? opts.prev : _effectState.lastGesture;
+        const pinchScale = opts.pinchScale !== undefined ? opts.pinchScale : 1.0;
+
+        // 读取差异化配置（不存在则回退到 NONE 默认）
+        const cfg = GESTURE_EFFECT_CONFIG[g] || GESTURE_EFFECT_CONFIG.NONE;
+        const prevCfg = GESTURE_EFFECT_CONFIG[prev] || GESTURE_EFFECT_CONFIG.NONE;
+
+        // --- Camera State 行为映射 ---
+        cameraState.isFist = (g === 'G1_FIST');
+        cameraState.isOpen = (g === 'G2_OPEN');
+        cameraState.activeGestureZoomMul = cfg.zoomSpeedMul;
+        cameraState.activeGestureRadiusTarget = cfg.radiusTarget;
+        // 跃迁（支持可变速率）
+        const wantWarp = (g === 'G6_DBL_FIST');
+        if (wantWarp && !cameraState.warpActive) VFX.warp(true, cfg.warpMul || 1.0);
+        else if (!wantWarp && cameraState.warpActive) VFX.warp(false);
+        cameraState.pinchTargetScale = (g === 'G8_PINCH') ? pinchScale : 1.0;
+        // 慢动作（强度从配置 slowFactor 读取）
+        const wantSlow = (g === 'G4_OK');
+        if (wantSlow) VFX.slowMotion(true, cfg.slowFactor);
+        else if (prev === 'G4_OK') VFX.slowMotion(false);
+        // G7 超新星重置：回到默认距离（拉近特写）
+        if (g === 'G7_DBL_OPEN' && changed) {
+            cameraState.targetRadius = CONFIG.camera.defaultDistance;
+            cameraState.zoomVelocity = (cameraState.radius - CONFIG.camera.defaultDistance) * 0.08;
+        }
+
+        // --- 环境参数（fog + bloom）缓动目标 ---
+        visualState.targetFogDensity = cfg.fogDensity;
+        visualState.targetBloomMul = cfg.bloomMul;
+
+        // --- UI 面板（含强调色高亮边框） ---
+        updateGesturePanel(g, cfg.accentColor);
+
+        // --- 状态切换：瞬间 SFX + VFX（差异化爆发+脉冲颜色/数量） ---
+        if (changed) {
+            if (g !== 'NONE') AudioMixer.playGestureSFX(g);
+            // 瞬间爆发 / 染色
+            if (cfg.burst !== 0) VFX.burst(cfg.burstDir, cfg.burst, cfg.accentColor);
+            if (cfg.pulseRings && cfg.pulseRings > 0) VFX.pulse(cfg.accentColor, cfg.pulseRings);
+            // BGM tempo + Pad/Arp 音量切换到当前手势配置
+            AudioMixer.setGestureProfile(cfg.tempo, cfg.padMul, cfg.arpMul);
+            // Loop 启停（持续手势）
+            LOOP_GESTURES.forEach(lg => {
+                if (g === lg && prev !== lg) AudioMixer.startLoop(lg);
+                if (g !== lg && prev === lg) AudioMixer.stopLoop(lg);
+            });
+            // 切走时，恢复 BGM 到 NONE 配置
+            if (g === 'NONE' && prev !== 'NONE') {
+                AudioMixer.setGestureProfile(
+                    GESTURE_EFFECT_CONFIG.NONE.tempo,
+                    GESTURE_EFFECT_CONFIG.NONE.padMul,
+                    GESTURE_EFFECT_CONFIG.NONE.arpMul
+                );
+            }
+        } else if (g === 'G8_PINCH') {
+            // Pinch 持续中：每隔一定位移触发一次小爆发 + 染色（蓝色）
+            if (Math.abs(pinchScale - 1) > 0.22 && Math.random() < 0.09) {
+                VFX.burst(pinchScale > 1 ? 'out' : 'in', 1.8, cfg.accentColor);
+                AudioMixer.playGestureSFX('G8_PINCH');
+            }
+        }
+
+        // --- 状态栏文字（颜色按强调色取） ---
+        if (g === 'NONE') {
+            statusEl.textContent = '未检测到手（兜底模式：鼠标+按钮）';
+            statusEl.style.color = '#888';
+        } else {
+            const meta = GESTURE_META[g];
+            statusEl.textContent = `状态: ${meta.icon} ${meta.name}`;
+            statusEl.style.color = '#' + new THREE.Color(cfg.accentColor).getHexString();
+        }
+
+        // handRotation 可选外部覆盖（兜底鼠标拖动）
+        if (opts.handRotation !== undefined) cameraState.handRotation = opts.handRotation;
+
+        _effectState.lastGesture = g;
+        return changed;
+    }
+
+    /* =========================================================
+     * 工具：摄像头错误分类 + 中文提示
+     * =======================================================*/
+    function showCameraError(err) {
+        loadingEl.style.display = 'none';
+        const panel = document.getElementById('camera-error-panel');
+        const codeEl = document.getElementById('camera-error-code');
+        const descEl = document.getElementById('camera-error-desc');
+        const stepsEl = document.getElementById('camera-error-steps');
+
+        const errName = (err && err.name) ? err.name :
+            (typeof err === 'string' ? err.match(/(\w+Error)/)?.[1] || 'UnknownError' : 'UnknownError');
+        codeEl.textContent = errName;
+        codeEl.title = String(err);
+
+        let title = '', desc = '', stepsHTML = '';
+        switch (errName) {
+            case 'NotAllowedError':
+            case 'PermissionDeniedError':
+                title = '🔒 浏览器阻止了摄像头权限';
+                desc = '您在权限请求弹窗中点击了「拒绝」，或浏览器已永久设置为不允许此页面使用摄像头。';
+                stepsHTML = `<b style="color:var(--cyan)">解决步骤（30秒搞定）：</b>
+                <ol>
+                    <li>点击地址栏<b>左侧</b>的 🔒 / 摄像头小图标 → 选择「<b>摄像头</b>」→ 改为「<b>允许</b>」</li>
+                    <li>修改后，页面会提示<b>重新加载</b>，点击即可</li>
+                    <li>如找不到图标：Chrome右上角<b>⋮</b> → 设置 → 隐私和安全 → 网站设置 → 摄像头 → 找到 localhost/file → 允许</li>
+                    <li>改完后点下方「🔄 重新尝试摄像头」</li>
+                </ol>`;
+                break;
+            case 'NotFoundError':
+            case 'DevicesNotFoundError':
+            case 'SourceUnavailableError':
+                title = '📷 找不到摄像头硬件';
+                desc = '浏览器未能在您的设备上检测到任何可用的摄像头设备。';
+                stepsHTML = `<b style="color:var(--cyan)">解决步骤：</b>
+                <ol>
+                    <li>确认您的电脑<b>是否自带摄像头</b>，或外接USB摄像头已插好并亮灯</li>
+                    <li>Windows：设备管理器 → 照相机/影像设备 → 检查设备是否被<b>禁用</b>，右键「启用设备」</li>
+                    <li>Mac：系统设置 → 隐私与安全性 → 相机 → 打开对应浏览器的开关</li>
+                    <li>硬件缺失时可直接点下方「🎮 启用兜底模式」用鼠标/按钮体验</li>
+                </ol>`;
+                break;
+            case 'NotReadableError':
+            case 'TrackStartError':
+                title = '🔌 摄像头被其他程序占用';
+                desc = '摄像头当前被另一个应用独占使用，浏览器无法同时打开。';
+                stepsHTML = `<b style="color:var(--cyan)">解决步骤：</b>
+                <ol>
+                    <li>关闭所有可能占用摄像头的程序：<b>微信/QQ/TIM/腾讯会议/钉钉/Zoom/OBS/抖音直播伴侣/剪会议/小组件录屏</b> 等</li>
+                    <li>笔记本功能键：按一下 Fn+F8/F10（看键位摄像头图标的键）切换硬件开关状态</li>
+                    <li>全部关闭后等 3 秒，点下方「🔄 重新尝试摄像头」</li>
+                </ol>`;
+                break;
+            case 'OverconstrainedError':
+            case 'ConstraintNotSatisfiedError':
+                title = '⚙️ 摄像头参数不匹配';
+                desc = '此摄像头不支持请求的分辨率/格式（极少数老旧外接摄像头会遇到）。';
+                stepsHTML = `<b style="color:var(--cyan)">解决步骤：</b>
+                <ol>
+                    <li>90% 情况下点「🔄 重新尝试」即可（浏览器已回退到通用参数）</li>
+                    <li>仍失败：换一个 USB 口，或拔掉重插摄像头</li>
+                    <li>驱动升级：笔记本官网下载「摄像头驱动/芯片组驱动」重新安装</li>
+                    <li>实在不行点「🎮 启用兜底模式」体验特效</li>
+                </ol>`;
+                break;
+            case 'SecurityError':
+                title = '🛡️ 安全策略阻止（file://协议）';
+                desc = '您直接双击 HTML 用 file:// 打开，部分浏览器的安全策略禁止本地文件访问摄像头。';
+                stepsHTML = `<b style="color:var(--cyan)">解决步骤（3选1）：</b>
+                <ol>
+                    <li><b>推荐：用本地服务器打开</b> → 已帮您启动 http://localhost:8080/index.html 直接打开</li>
+                    <li>Chrome：右键 Chrome 快捷方式 → 属性 → 目标末尾加空格+<code>--allow-file-access-from-files --unsafely-treat-insecure-origin-as-secure=file://</code> → 重启Chrome</li>
+                    <li>Edge浏览器同理加启动参数</li>
+                </ol>`;
+                break;
+            case 'TypeError':
+            case 'NetworkError':
+                title = '🌐 MediaPipe 加载失败（网络/CDN问题）';
+                desc = '浏览器未能从 CDN 下载 MediaPipe 模型文件，或浏览器不支持 getUserMedia API。';
+                stepsHTML = `<b style="color:var(--cyan)">解决步骤：</b>
+                <ol>
+                    <li>确认网络通畅，能访问 jsdelivr.net （开全局代理时特别注意开关状态）</li>
+                    <li>换最新版 Chrome/Edge（版本 ≥ 90），不要用 IE / 360 兼容模式 / Safari 旧版</li>
+                    <li>Ctrl + F5 强制刷新清空缓存重试</li>
+                    <li>离线环境时 → 点「🎮 启用兜底模式」完全不用摄像头体验所有视觉/音频效果</li>
+                </ol>`;
+                break;
+            default:
+                title = '❌ 未知错误';
+                desc = '发生了未识别的错误，详细信息：' + String(err);
+                stepsHTML = `<b style="color:var(--cyan)">通用尝试：</b>
+                <ol>
+                    <li>关闭浏览器所有窗口 → 重新打开 → 再访问本页</li>
+                    <li>重启电脑（解决驱动卡死）</li>
+                    <li>点「🎮 启用兜底模式」优先体验全部特效，稍后再排查</li>
+                </ol>`;
+        }
+        descEl.innerHTML = `<b style="color:#ffaaaa; letter-spacing:1px">${title}</b><br/><br/>${desc}`;
+        stepsEl.innerHTML = stepsHTML;
+        panel.style.display = 'block';
+    }
+    /* =========================================================
+     * 工具：更新左下手势面板（已有节点原地更新 + accentColor 高亮）
+     * =======================================================*/
+    function updateGesturePanel(g, accentColor) {
+        const meta = GESTURE_META[g] || GESTURE_META.NONE;
+        const panel = gesturePanelEl;
+        const iconEl = panel.querySelector('.gesture-icon');
+        const nameEl = panel.querySelector('.gesture-name');
+        const subEl = panel.querySelector('.gesture-sub');
+
+        // 当内容有变化时触发 pulse 动画
+        if (iconEl.textContent !== meta.icon) {
+            iconEl.textContent = meta.icon;
+            nameEl.textContent = meta.name;
+            subEl.textContent = meta.sub;
+            panel.classList.remove('pulse');
+            void panel.offsetWidth;
+            panel.classList.add('pulse');
+        }
+
+        if (accentColor != null) {
+            const colorStr = '#' + new THREE.Color(accentColor).getHexString();
+            panel.style.borderColor = colorStr;
+            panel.style.boxShadow = `0 0 30px ${colorStr}55`;
+            iconEl.style.color = colorStr;
+        } else {
+            panel.style.borderColor = 'rgba(0,255,255,0.35)';
+            panel.style.boxShadow = '0 0 24px rgba(0,255,255,0.18)';
+            iconEl.style.color = 'var(--cyan)';
+        }
+    }
+
+    // 全局暴露给按钮绑定
+    window.__showCameraError = showCameraError;
+    window.__applyGestureEffects = applyGestureEffects;
+
+    function onResults(results) {
+        // --- 调试计数：集成浏览器环境下可通过 window.__onResultsCount 自查是否收到帧 ---
+        window.__onResultsCount = (window.__onResultsCount || 0) + 1;
+        if (window.__onResultsCount === 1) {
+            console.log('✅ MediaPipe 第一帧已到达！识别链路正常运行。后续帧不再重复打日志。');
+            loadingEl.style.display = 'none';
+            document.getElementById('camera-error-panel').style.display = 'none';
+        }
+        if (window.__onResultsCount % 60 === 0) {
+            console.debug(`[帧统计] ${window.__onResultsCount} 帧，当前手势=${gestureState.current}，changed=${HandsManager._lastChanged || 'n/a'}`);
+        }
+
+        previewCtx.save();
+        previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+        previewCtx.drawImage(results.image, 0, 0, previewCanvas.width, previewCanvas.height);
+
+        const handsUpdate = HandsManager.update(results.multiHandLandmarks);
+
+        // 绘制左右手不同颜色骨架
+        ['left', 'right'].forEach(side => {
+            const handState = handsUpdate[side];
+            if (!handState || !handState.landmarks) return;
+            const color = side === 'left' ? '#00FF88' : '#FF00FF';
+            drawConnectors(previewCtx, handState.landmarks, HAND_CONNECTIONS, { color, lineWidth: 2 });
+            drawLandmarks(previewCtx, handState.landmarks, { color: '#ffffff', lineWidth: 1, radius: 2 });
+            // 文字标签
+            const wrist = handState.landmarks[0];
+            previewCtx.font = 'bold 11px monospace';
+            previewCtx.fillStyle = color;
+            previewCtx.fillText(`${side === 'left' ? 'L' : 'R'}-${handState.type}`,
+                Math.floor(wrist.x * previewCanvas.width) - 18,
+                Math.floor(wrist.y * previewCanvas.height) + 6);
+        });
+        previewCtx.restore();
+
+        const g = handsUpdate.current;
+
+        // --- 统一调用效果应用函数（MediaPipe 来源） ---
+        applyGestureEffects(g, {
+            changed: handsUpdate.changed,
+            prev:    gestureState.previous,
+            pinchScale: handsUpdate.pinchScale,
+        });
+
+        // handRotation 取主导手倾斜度（兜底鼠标拖动会覆盖）
+        let hRot = 0;
+        const domLand = (gestureState.left.confidence >= gestureState.right.confidence && gestureState.left.landmarks)
+            ? gestureState.left.landmarks
+            : (gestureState.right.landmarks || gestureState.left.landmarks);
+        if (domLand) {
+            const wrist = domLand[0];
+            const mb = domLand[9];
+            const dx = mb.x - wrist.x;
+            hRot = dx * -5.0;
+        }
+        cameraState.handRotation = hRot;
+    }
+
+    async function initMediaPipe() {
+        const videoElement = document.getElementById('input-video');
+        const errorPanel = document.getElementById('camera-error-panel');
+        errorPanel.style.display = 'none';
+        loadingEl.innerHTML = '<span style="color:var(--cyan)">[1/3]</span> 正在<span>请求摄像头权限</span>...<br><span style="font-size:12px; opacity:0.6">请在弹窗中点击「允许」</span>';
+        loadingEl.style.display = 'block';
+        window.__onResultsCount = 0;  // 重置帧计数
+        window.__sendAttemptCount = 0;
+        window.__sendErrorCount = 0;
+
+        // ====== 阶段 1：探测摄像头权限（原逻辑保留） ======
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            try {
+                const probeStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 640 }, height: { ideal: 480 } },
+                    audio: false,
+                });
+                probeStream.getTracks().forEach(t => t.stop());
+            } catch (probeErr) {
+                console.warn('[摄像头探测] 失败：', probeErr);
+                showCameraError(probeErr);
+                return;
+            }
+        } else {
+            showCameraError({ name: 'TypeError', message: '浏览器不支持 getUserMedia，或 http:// 而非 https://' });
+            return;
+        }
+
+        // ====== 阶段 2：MediaPipe 脚本 + 模型加载检查 ======
+        const st = window.__mpScriptsStatus || { loaded: 0, total: 4, errors: [] };
+        if (st.errors.length > 0 || !window.Hands || !window.Camera || !window.drawConnectors) {
+            showCameraError({
+                name: 'NetworkError',
+                message: `MediaPipe 脚本未加载 (loaded=${st.loaded}/${st.total})。失败URL: ${st.errors.join(', ') || '未知（检查控制台Network标签）'}`
+            });
+            return;
+        }
+        loadingEl.innerHTML = `<span style="color:var(--magenta)">[2/3]</span> 正在<span>加载手势识别模型</span>...<br><span style="font-size:12px; opacity:0.6">首次打开会下载 MediaPipe WASM + model 约 3MB，请耐心等待</span>`;
+
+        let hands;
+        try {
+            hands = new window.Hands({
+                // locateFile 与 hands.js script 标签**同源同前缀**，避免 "脚本从 A CDN 下载、WASM 从 B CDN 加载" 的错配（经验库 1179387）
+                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+            });
+            hands.setOptions({
+                maxNumHands: 2,
+                modelComplexity: 1,
+                // 原=0.5 → 0.4：降低检测阈值，提高召回率（允许轻微动作识别）
+                minDetectionConfidence: 0.4,
+                minTrackingConfidence: 0.4,
+            });
+            hands.onResults(onResults);
+        } catch (e) {
+            showCameraError({ name: e.name || 'TypeError', message: `初始化 Hands 对象失败：${e.message || String(e)}` });
+            return;
+        }
+
+        // ====== 阶段 3：启动相机 + 安全发送帧 ======
+        loadingEl.innerHTML = '<span style="color:#ffcc00">[3/3]</span> 正在<span>启动相机视频流</span>...<br><span style="font-size:12px; opacity:0.6">首次约 1~2 秒，然后开始识别</span>';
+
+        // 兜底计时器：12秒后若仍无识别帧，给出非常明确的原因分类
+        const fallbackTimer = setTimeout(() => {
+            if (window.__onResultsCount === 0) {
+                const sendAttempt = window.__sendAttemptCount || 0;
+                const sendErr = window.__sendErrorCount || 0;
+                let reasonMsg = `12秒内未收到任何识别帧。诊断：send尝试=${sendAttempt}，send抛错=${sendErr}`;
+                if (sendAttempt === 0) reasonMsg += ' → cameraUtils 未调用 onFrame（视频未启动，或video标签被遮挡）';
+                else if (sendAttempt > 0 && sendErr >= sendAttempt * 0.5) reasonMsg += ' → hands.send() 反复抛错（WASM未加载完成/模型文件损坏/内存不足）';
+                else reasonMsg += ' → 视频帧成功送进 Hands，但模型未输出（可能是空白摄像头画面 / 光线太暗 / WASM 仍在后台编译）';
+                showCameraError({ name: 'UnknownError', message: reasonMsg });
+            }
+        }, 12000);
+
+        const cameraUtils = new window.Camera(videoElement, {
+            onFrame: async () => {
+                clearTimeout(fallbackTimer);
+                // 原=readyState<2 → 降为<1：只等待 METADATA 就绪就尝试发帧，让第一帧识别更早
+                // 同时保留 videoWidth 检查（仍<640 说明编码器还没输出画面）
+                if (!videoElement.videoWidth || videoElement.readyState < 1) return;
+                window.__sendAttemptCount++;
+                try {
+                    // 核心：hands.send 可能因 WASM 未就绪反复抛，这里 catch 防止 onFrame 链路中断
+                    await hands.send({ image: videoElement });
+                } catch (sendErr) {
+                    window.__sendErrorCount++;
+                    if (window.__sendErrorCount === 1) {
+                        console.warn('[hands.send] 首次抛错（通常为 WASM/模型仍在加载中，属正常现象）：', sendErr);
+                        loadingEl.innerHTML = `<span style="color:#ffcc00">[加载中]</span> <span>MediaPipe WASM 编译中</span>...<br><span style="font-size:12px; opacity:0.6">已重试 ${window.__sendAttemptCount} 次，首次启动较慢约 5~15 秒请稍候</span>`;
+                    }
+                    if (window.__sendErrorCount > 60) {  // 连续抛错 60 次 ≈ 2 秒
+                        console.error('[hands.send] 连续 60 次抛错，终止 onFrame：', sendErr);
+                        showCameraError({ name: sendErr.name || 'RuntimeError', message: 'hands.send() 连续失败：' + (sendErr.message || String(sendErr)) });
+                        try { cameraUtils.stop && cameraUtils.stop(); } catch(_){}
+                    }
+                }
+            },
+            width: 640, height: 480,
+        });
+        cameraUtils.start()
+            .then(() => {
+                // .then() 只能说明 cameraUtils 启动成功，不能说明识别成功（onResults 可能还没被调用）
+                console.info('[Camera] 视频流已启动，等待 MediaPipe 第一帧识别结果...');
+                // loadingEl 保持显示，直到 onResults 的第 1 帧到达后才隐藏
+            })
+            .catch(err => {
+                clearTimeout(fallbackTimer);
+                console.error('Camera start error:', err);
+                showCameraError(err);
+            });
+
+        previewCanvas.width = 180;
+        previewCanvas.height = 135;
+    }
+
+    /* =========================================================================
+     * 启动 + T3 事件绑定
+     * ========================================================================= */
+    // 兜底错误
+    window.addEventListener('error', (e) => {
+        loadingEl.style.display = 'block';
+        loadingEl.innerHTML = '运行出错: ' + (e.message || String(e)) + '<br>请刷新页面';
+    });
+
+    // 启动
+    initThree();
+    animate();
+    setTimeout(initMediaPipe, 1000);
+
+    // --- T3 UI 事件绑定 ---
+    let audioStarted = false;
+    const _ensureAudio = async () => {
+        if (!audioStarted) {
+            audioStarted = true;
+            await AudioMixer.init();
+        }
+    };
+    window.addEventListener('click', _ensureAudio, { once: true });
+    window.addEventListener('keydown', _ensureAudio, { once: true });
+
+    document.getElementById('audio-toggle').addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!audioStarted) {
+            audioStarted = true;
+            await AudioMixer.init();
+        } else {
+            AudioMixer.toggleMute();
+        }
+    });
+
+    document.getElementById('volume-slider').addEventListener('input', (e) => {
+        AudioMixer.setVolume(parseFloat(e.target.value));
+    });
+
+    // 默认音量初始化
+    AudioMixer.setVolume(0.6);
+
+    /* =========================================================
+     * Fallback 兜底模式 + 错误面板按钮绑定
+     * =======================================================*/
+    (function bindFallbackAndErrorUI() {
+        try {
+            const errorPanel = document.getElementById('camera-error-panel');
+            const fallbackPanel = document.getElementById('fallback-panel');
+            const fallbackGestureIcon = document.getElementById('fallback-gesture-icon');
+            const fallbackGestureName = document.getElementById('fallback-gesture-name');
+            const pinchSlider = document.getElementById('pinch-scale-slider');
+            const pinchValue = document.getElementById('pinch-scale-value');
+
+            // ---- 错误面板两个按钮 ----
+            const retryBtn = document.getElementById('btn-retry-camera');
+            const useFbBtn  = document.getElementById('btn-use-fallback');
+            retryBtn && retryBtn.addEventListener('click', () => {
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    navigator.mediaDevices.getUserMedia({ video: true })
+                        .then(stream => { try { stream.getTracks().forEach(t => t.stop()); } catch(_){} })
+                        .catch(() => {});
+                }
+                setTimeout(() => initMediaPipe(), 300);
+            });
+            useFbBtn && useFbBtn.addEventListener('click', () => {
+                errorPanel.style.display = 'none';
+                fallbackPanel.style.display = 'flex';
+                applyGestureEffects('NONE', { changed: true });
+            });
+
+            // ---- Fallback 面板关闭（右上角X） ----
+            document.getElementById('fb-close') && document.getElementById('fb-close').addEventListener('click', () => {
+                fallbackPanel.style.display = 'none';
+                applyGestureEffects('NONE', { changed: true });
+            });
+
+            // ---- Fallback 8 个手势按钮 ----
+            const LOOP = new Set(['G1_FIST','G2_OPEN','G6_DBL_FIST','G8_PINCH','G4_OK']);
+            const activeLoopBtn = new Map();
+            document.querySelectorAll('.fb-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const gesture = btn.dataset.gesture;
+                    if (!gesture) return;
+                    const meta = GESTURE_META[gesture] || GESTURE_META.NONE;
+                    fallbackGestureIcon && (fallbackGestureIcon.textContent = meta.icon);
+                    fallbackGestureName && (fallbackGestureName.textContent = meta.name + ' (' + meta.sub + ')');
+                    if (LOOP.has(gesture)) {
+                        if (activeLoopBtn.get(gesture) === btn) {
+                            btn.classList.remove('active');
+                            activeLoopBtn.delete(gesture);
+                            applyGestureEffects('NONE', { changed: true });
+                        } else {
+                            activeLoopBtn.forEach(b => b.classList.remove('active'));
+                            activeLoopBtn.clear();
+                            btn.classList.add('active');
+                            activeLoopBtn.set(gesture, btn);
+                            applyGestureEffects(gesture, {
+                                changed: true,
+                                pinchScale: parseFloat(pinchSlider?.value || 1)
+                            });
+                        }
+                    } else {
+                        btn.classList.add('active');
+                        setTimeout(() => btn.classList.remove('active'), 300);
+                        applyGestureEffects(gesture, { changed: true });
+                        setTimeout(() => {
+                            if (activeLoopBtn.size) {
+                                const [g] = [...activeLoopBtn.entries()][0];
+                                applyGestureEffects(g, {
+                                    changed: true,
+                                    pinchScale: parseFloat(pinchSlider?.value || 1)
+                                });
+                            } else {
+                                applyGestureEffects('NONE', { changed: true });
+                            }
+                        }, 600);
+                    }
+                });
+            });
+
+            // ---- Pinch 缩放滑块（配合 G8_PINCH 循环按钮） ----
+            pinchSlider && pinchSlider.addEventListener('input', (e) => {
+                const v = parseFloat(e.target.value);
+                pinchValue && (pinchValue.textContent = v.toFixed(2) + 'x');
+                if (activeLoopBtn.has('G8_PINCH') || _effectState.lastGesture === 'G8_PINCH') {
+                    applyGestureEffects('G8_PINCH', { changed: false, pinchScale: v });
+                }
+            });
+
+            // ---- 鼠标拖动 + 滚轮缩放 ----
+            // Three.js 画布没有 id，直接取 body 下第一个 canvas 或窗口级绑定
+            const mainCanvas = document.querySelector('canvas:not(#webcam-preview)') || document.body;
+            let mouseDown = false, lastX = 0, lastY = 0;
+            mainCanvas && mainCanvas.addEventListener('mousedown', (e) => {
+                mouseDown = true; lastX = e.clientX; lastY = e.clientY;
+            });
+            window.addEventListener('mouseup', () => { mouseDown = false; });
+            window.addEventListener('mousemove', (e) => {
+                if (!mouseDown) return;
+                const dx = e.clientX - lastX;
+                const dy = e.clientY - lastY;
+                lastX = e.clientX; lastY = e.clientY;
+                cameraState.handRotation = (cameraState.handRotation || 0) + dx * 0.005;
+                cameraState.targetRadius  = (cameraState.targetRadius || CONFIG.camera.defaultDistance) + dy * 0.02;
+                cameraState.targetRadius = Math.max(CONFIG.camera.minDistance,
+                    Math.min(CONFIG.camera.maxDistance, cameraState.targetRadius));
+            });
+            mainCanvas && mainCanvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const current = cameraState.targetRadius || CONFIG.camera.defaultDistance;
+                const delta = e.deltaY > 0 ? 1.15 : 0.87; // 往前滚(向下delta<0) → 拉近 → 变小
+                cameraState.targetRadius = Math.max(CONFIG.camera.minDistance,
+                    Math.min(CONFIG.camera.maxDistance, current * delta));
+                if (Math.random() < 0.05) VFX.burst(delta > 1 ? 'in' : 'out', 1.2);
+            }, { passive: false });
+
+            // ---- Fallback 快捷键（1~8对应G1~G8，0/Esc=取消） ----
+            window.addEventListener('keydown', (e) => {
+                if (fallbackPanel.style.display !== 'flex'
+                    && errorPanel.style.display !== 'block') return;
+                const keyMap = {
+                    '1':'G1_FIST','2':'G2_OPEN','3':'G3_V','4':'G4_OK',
+                    '5':'G5_THUMBUP','6':'G6_DBL_FIST','7':'G7_DBL_OPEN','8':'G8_PINCH'
+                };
+                if (keyMap[e.key]) {
+                    const btn = document.querySelector(`.fb-btn[data-gesture="${keyMap[e.key]}"]`);
+                    btn && btn.click();
+                } else if (e.key === '0' || e.key === 'Escape') {
+                    applyGestureEffects('NONE', { changed: true });
+                    activeLoopBtn.forEach(b => b.classList.remove('active'));
+                    activeLoopBtn.clear();
+                }
+            });
+        } catch (bindingErr) {
+            console.error('[兜底UI绑定] 非致命错误：', bindingErr);
+        }
+    })();
+
+    console.log('%c🚀 粒子星云核心 v2.0 - 赛博朋克版', 'color:#00ffff;font-size:18px;font-weight:bold');
+    console.log('%c支持 8 种手势 + 宇宙 BGM + 星空/星云/流星背景', 'color:#ff00aa;font-size:13px');
+    </script>
+</body>
+</html>
